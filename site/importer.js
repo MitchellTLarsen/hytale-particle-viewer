@@ -28,7 +28,7 @@ function setupFolderGuide() {
     const guide = folderGuides[platform.value];
     path.textContent = guide.path;
     navigation.textContent = guide.navigation;
-    status.textContent = '';
+    status.textContent = 'You can also drag Assets.zip onto this page.';
   }
   platform.addEventListener('change', update);
   update();
@@ -47,7 +47,6 @@ function setupFolderGuide() {
 export async function showImporter(loadData, startViewer) {
   const panel = document.getElementById('import');
   const archive = document.getElementById('archive');
-  const openZip = document.getElementById('choose-archive');
   const folder = document.getElementById('folder');
   const bundle = document.getElementById('bundle');
   const choose = document.getElementById('choose-folder');
@@ -63,10 +62,10 @@ export async function showImporter(loadData, startViewer) {
   };
   setupFolderGuide();
   show(true);
-  const storage = await folderStorage().catch(() => null);
-  let saved = await storage?.read().catch(() => null);
+  let storage, saved;
+  let chosen = false;
   const busy = (value) => {
-    for (const button of [openZip, choose, open, reconnect, forget]) button.disabled = value;
+    for (const control of [archive, choose, open, reconnect, forget]) control.disabled = value;
   };
 
   async function load(source, handle) {
@@ -75,7 +74,7 @@ export async function showImporter(loadData, startViewer) {
     try {
       const history = await source();
       await loadData();
-      if (history) await storage?.save({ handle, history }).catch(() => {});
+      if (history) storage?.save({ handle, history }).catch(() => {});
     } catch (error) {
       closeSource();
       status.textContent = error.name === 'AbortError' ? '' : error.message;
@@ -96,10 +95,9 @@ export async function showImporter(loadData, startViewer) {
     startViewer();
   }
 
-  openZip.addEventListener('click', () => archive.click());
-  archive.addEventListener('change', () => {
-    const file = archive.files[0];
-    if (!file) return;
+  function selectArchive(file) {
+    if (!file || archive.disabled) return;
+    chosen = true;
     if (!file.name.toLowerCase().endsWith('.zip')) {
       status.textContent = 'Choose Assets.zip from your Hytale installation.';
       archive.value = '';
@@ -107,6 +105,28 @@ export async function showImporter(loadData, startViewer) {
     }
     // A single file grants no access to the server manifest. Leave saved folder history intact.
     load(async () => { await openArchive({ file }); });
+  }
+  archive.addEventListener('click', () => {
+    chosen = true;
+    status.textContent = 'Choose Assets.zip in the file picker, or drag it onto this page.';
+  });
+  archive.addEventListener('cancel', () => {
+    status.textContent = 'You can also drag Assets.zip onto this page.';
+  });
+  archive.addEventListener('change', () => selectArchive(archive.files[0]));
+  document.addEventListener('dragover', (event) => {
+    if (panel.hidden || !event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    panel.classList.add('dragging');
+  });
+  document.addEventListener('dragleave', (event) => {
+    if (!event.relatedTarget) panel.classList.remove('dragging');
+  });
+  document.addEventListener('drop', (event) => {
+    if (panel.hidden) return;
+    event.preventDefault();
+    panel.classList.remove('dragging');
+    selectArchive(event.dataTransfer.files[0]);
   });
 
   async function selectFolder(handle) {
@@ -114,6 +134,7 @@ export async function showImporter(loadData, startViewer) {
     await load(async () => openArchive(await folderFiles(handle), saved?.history), handle);
   }
   choose.addEventListener('click', async () => {
+    chosen = true;
     if (!window.showDirectoryPicker) return folder.click();
     try {
       await selectFolder(await window.showDirectoryPicker({ mode: 'read', id: 'hytale' }));
@@ -121,19 +142,15 @@ export async function showImporter(loadData, startViewer) {
       if (error.name !== 'AbortError') status.textContent = 'Folder access is unavailable. Choose Open Assets.zip instead.';
     }
   });
-  open.addEventListener('click', () => bundle.click());
+  open.addEventListener('click', () => {
+    chosen = true;
+    bundle.click();
+  });
   folder.addEventListener('change', () => {
     if (folder.files.length) load(() => openArchive(selectedFiles(folder.files), saved?.history));
   });
   bundle.addEventListener('change', () => {
     if (bundle.files.length) load(() => openBundle(bundle.files[0]));
-  });
-  forget.hidden = !saved;
-  forget.addEventListener('click', async () => {
-    await storage.clear();
-    saved = null;
-    reconnect.hidden = forget.hidden = true;
-    status.textContent = 'Saved folder and release history removed.';
   });
   const url = new URL(location.href);
   const choosing = url.searchParams.has('choose');
@@ -141,6 +158,17 @@ export async function showImporter(loadData, startViewer) {
     url.searchParams.delete('choose');
     history.replaceState(null, '', url);
   }
+
+  // A slow or blocked IndexedDB request must never delay the picker or intercept a selection.
+  storage = await folderStorage().catch(() => null);
+  saved = await storage?.read().catch(() => null);
+  forget.hidden = !saved;
+  forget.addEventListener('click', async () => {
+    await storage.clear();
+    saved = null;
+    reconnect.hidden = forget.hidden = true;
+    status.textContent = 'Saved folder and release history removed.';
+  });
   const handle = saved?.handle;
   if (!handle) return;
   reconnect.hidden = false;
@@ -151,7 +179,7 @@ export async function showImporter(loadData, startViewer) {
       status.textContent = 'Select the assets folder again to grant access.';
     }
   });
-  if (!choosing && await handle.queryPermission({ mode: 'read' }).catch(() => 'denied') === 'granted') {
+  if (!choosing && await handle.queryPermission({ mode: 'read' }).catch(() => 'denied') === 'granted' && !chosen) {
     await selectFolder(handle);
   }
 }

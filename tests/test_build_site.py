@@ -191,6 +191,11 @@ class BuildSiteFixtureTest(unittest.TestCase):
             html = pages.read("index.html").decode()
             self.assertIn('data-source="bundle"', html)
             self.assertIn("connect-src 'none'", html)
+            version = html.split('src="app.js?v=')[1].split('"')[0]
+            self.assertIn(f"style.css?v={version}", html)
+            self.assertIn(f"./importer.js?v={version}", pages.read("app.js").decode())
+            self.assertIn(f"./index-worker.js?v={version}", pages.read("resources.js").decode())
+            self.assertIn(f"./archive-index.js?v={version}", pages.read("index-worker.js").decode())
 
     def test_unsafe_copied_paths_are_skipped(self):
         unsafe = self.work / "unsafe.zip"

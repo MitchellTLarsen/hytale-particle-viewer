@@ -13,6 +13,8 @@ game files on your device. You can start without Python or a generated bundle.
 3. Select the `Assets.zip` file inside that folder. For a custom installation, locate
    the file in your Hytale installation.
 
+If the file picker doesn't open, drag `Assets.zip` from your file manager onto the viewer.
+
 | System | Default folder | How to open it in the picker |
 | --- | --- | --- |
 | Windows | `%APPDATA%\Hytale\install\release\package\game\latest` | Paste into the address bar and press Enter. |

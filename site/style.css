@@ -183,10 +183,33 @@ input[type='range'] {
 }
 
 #import #choose-archive {
+  position: relative;
+  display: inline-block;
+  margin: 4px 6px 4px 0;
   padding: 10px 20px;
+  border-radius: 6px;
   color: #111317;
   background: var(--accent);
   font-weight: 600;
+}
+
+#archive {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+#choose-archive:focus-within,
+#import.dragging {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#choose-archive:has(:disabled) {
+  opacity: 0.6;
 }
 
 #import button {
