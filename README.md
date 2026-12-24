@@ -47,18 +47,49 @@ No dependencies beyond Python 3 and a browser.
 
 ```bash
 python3 build_site.py                    # reads Assets.zip, writes site/data and site/assets
-python3 -m http.server -d site 8000      # browsers refuse to fetch JSON from file:// pages
+python3 -m http.server --bind 127.0.0.1 -d site 8000
 open http://localhost:8000
 ```
 
 `build_site.py --assets <path>` points at a different `Assets.zip`; the default is the launcher
 install at `~/Library/Application Support/Hytale/install/release/package/game/latest/Assets.zip`.
-`--no-sounds` skips copying the sound files (about 210 MB); the Sounds tab still lists the
-events but cannot play them. `--no-prefabs` skips converting the prefabs (about 20 seconds and
-145 MB). Re-run it after a game update.
+`--no-sounds` skips copying the sound files. The Sounds tab still lists the events.
+`--no-prefabs` skips the prefab index and conversion. Each build replaces the generated
+directories after extraction, so removed assets and files skipped by these options disappear.
 
 The generated `site/data/` and `site/assets/` contain Hypixel's assets. They are git-ignored;
 keep them on your machine and check Hytale's terms before publishing them anywhere.
+
+## Updating for a stable Hytale release
+
+1. Update the local release install and stop the viewer server. Run `python3 build_site.py`
+   for a full build. For a standalone archive use
+   `python3 build_site.py --assets /path/to/Assets.zip --game-version 0.8.3` with the
+   actual version. The launcher layout supplies the version and revision from the adjacent
+   `Server/HytaleServer.jar` manifest. Without either source the version is unknown.
+2. Check the warnings and `site/data/build.json`. It records the archive SHA-256 and size,
+   game version, build options, counts and changes from the previous output in the same
+   directory. The first upgrade from older indexes compares counts with an unknown version.
+   Compare full builds for release checks. The header shows the version and its tooltip
+   shows the archive hash.
+3. Restart the local server and reload the page. Check an animated particle, a sound
+   and its waveform, a camera shake and overlay, a textured model, a server asset and
+   a prefab. Follow an item’s model link and the model’s **Used by** link back. Check
+   global search and a volume map. Inspect changed JSON fields when a preview differs.
+4. Run `bash scripts/ci.sh` and record the version, count changes, browser checks and
+   remaining gaps on the compatibility ticket. Keep generated files local.
+
+The release monitor should search Linear project **P-VET-9** for the exact stable version
+across all statuses, including completed tickets. Update the existing compatibility issue
+with new release evidence. If absent, create one VET issue titled
+`Refresh reference viewer for Hytale <version>` with the release link and this checklist.
+Ignore prereleases. For 0.8.3 use VET-232, which covers the 0.8 upgrade.
+
+The full 0.8.3 build has 831 particle systems, 2,565 spawners, 1,576 sound events,
+120 camera assets, 14 overlays, 3,252 models, 21,535 asset entries and 10,080 prefabs.
+The previous local indexes had 820 systems, 2,534 spawners, 1,569 sounds, 3,201 models,
+15,212 asset entries and 9,282 prefabs. Most of the asset increase comes from 6,207
+`Server/WorldGen` files. Unnamed trigger volumes use their dictionary keys for links.
 
 ## Continuous integration
 
@@ -78,7 +109,7 @@ GitHub Actions artifacts or GitHub Pages.
 
 ## How it works
 
-- `build_site.py` copies the effect and model assets into eight JSON files, copies the textures,
+- `build_site.py` writes eight JSON indexes and `build.json`, copies the textures,
   sound files and models they reference from `Common/`, and copies every scanned server and
   cosmetic JSON file to `site/data/json/` for the Assets tab:
   - `particles.json`: `Server/Particles/**/*.particlesystem` and `*.particlespawner`.
@@ -94,7 +125,7 @@ GitHub Actions artifacts or GitHub Pages.
   - `prefabs.json`: the prefab list and a block index (each block item's `BlockType`, resolved
     through `Parent`: cube face textures, or `CustomModel` and its texture). Each prefab up to
     5 MB is converted to `site/data/prefabs/` as a palette plus a flat list of x, y, z and
-    palette index per block, without air, and its spawn markers; the 59 bigger ones are only
+    palette index per block, without air, and its spawn markers; the 60 bigger ones in 0.8.3 are only
     listed.
   - `models.json`: every `Common/**/*.blockymodel` with its textures. A texture comes from the
     server or cosmetic assets that pair it with the model (`Texture`, `CustomModelTexture`,
@@ -183,7 +214,7 @@ available, so the previews are close guesses rather than exact matches. Known ga
 - **Colour:** greyscale textures are drawn grey; gradient tints (`GradientSet`) are not applied.
 - **Look:** one fixed light; `shadingMode` is only honoured for `fullbright`. Pixels under half
   opacity are cut out, so glass-like parts are either solid or missing.
-- 326 models have no texture to be found (mostly block structures that take their block's
+- 333 models in 0.8.3 have no texture to be found (mostly block structures that take their block's
   textures) and are drawn grey.
 
 ### Used by
@@ -194,7 +225,7 @@ available, so the previews are close guesses rather than exact matches. Known ga
 - NPC roles reach a model through a model asset: the role's `Appearance` names the asset, the
   asset's `Model` names the file. Roles that only inherit an appearance from a template are not
   linked to it.
-- Server assets are named by their file name, which is not unique (1346 names are shared, such
+- Server assets are named by their file name, which is not unique (1,368 names are shared in 0.8.3, such
   as a role and its model asset). An asset name counts when it has an underscore, or under an
   id-like key (`...Id`, `Parent`, `Reference`, `Appearance`). So "used by" can list a file that
   meant another asset of the same name, and a link to a shared name opens the folder the key

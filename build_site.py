@@ -14,7 +14,9 @@ output contains Hypixel's assets, so it stays on this machine (see .gitignore).
 """
 import argparse
 import collections
+import hashlib
 import json
+import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -29,7 +31,7 @@ COMMON_ROOT = "Common/"
 MODEL_ASSETS_ROOT = "Server/Models/"
 PREFABS_ROOT = "Server/Prefabs/"
 PREFAB_SUFFIX = ".prefab.json"
-# Bigger prefabs (59 of 9,282, up to 24 MB) are listed but not converted; they are too heavy to view.
+# Bigger prefabs are listed but not converted; they are too heavy to view.
 PREFAB_MAX_BYTES = 5_000_000
 SYSTEM_SUFFIX = ".particlesystem"
 SPAWNER_SUFFIX = ".particlespawner"
@@ -47,19 +49,108 @@ REFERENCE_KEY_HINTS = {
 SEARCH_STRING_LENGTH = 120
 # Large folders that never reference overlays or models; skipping them keeps the scans fast.
 SCAN_SKIP = ("Server/Prefabs/", "Server/World/", "Server/HytaleGenerator/")
+INDEX_KEYS = {
+    "particles": ("systems", "spawners"),
+    "sounds": ("sounds",),
+    "screen": ("camera", "overlays"),
+    "models": ("models",),
+    "assets": ("assets",),
+    "prefabs": ("prefabs",),
+}
+
+
+def fingerprint(archive, version):
+    """Identify the exact archive, even for a standalone zip without a server."""
+    digest = hashlib.sha256()
+    with archive.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    result = {"version": version, "sha256": digest.hexdigest(), "bytes": archive.stat().st_size}
+    server = archive.parent / "Server/HytaleServer.jar"
+    if version is None and server.is_file():
+        with zipfile.ZipFile(server) as jar:
+            manifest = jar.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
+        fields = dict(line.split(": ", 1) for line in manifest.splitlines() if ": " in line)
+        result["version"] = fields.get("Implementation-Version")
+        result["revision"] = fields.get("Implementation-Revision-Id")
+    return result
+
+
+def previous_build(data_dir):
+    report = data_dir / "build.json"
+    if report.is_file():
+        prior = json.loads(report.read_text())
+        return {key: prior[key] for key in ("version", "sha256", "counts")}
+    # Older installations have indexes but no reliable version information.
+    counts = {}
+    for index, keys in INDEX_KEYS.items():
+        path = data_dir / f"{index}.json"
+        if path.is_file():
+            data = json.loads(path.read_text())
+            counts.update({key: len(data[key]) for key in keys if key in data})
+    return {"version": None, "counts": counts} if counts else None
+
+
+def replace_output(stage, out):
+    """Swap only generated directories, restoring the previous build on a failed move."""
+    backups = []
+    installed = []
+    try:
+        for name in ("assets", "data"):
+            target = out / name
+            if target.exists():
+                backup = stage / f"old-{name}"
+                target.rename(backup)
+                backups.append((backup, target))
+            (stage / name).rename(target)
+            installed.append(target)
+    except (OSError, KeyboardInterrupt):
+        for target in installed:
+            target.rename(stage / target.name)
+        for backup, target in backups:
+            backup.rename(target)
+        raise
 
 
 def main():
     parser = argparse.ArgumentParser(description="Build the effects viewer data.")
     parser.add_argument("--assets", type=Path, default=DEFAULT_ZIP, help="path to Assets.zip")
+    parser.add_argument("--game-version", help="version for a standalone archive (default: adjacent server manifest)")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "site", help="site folder")
     parser.add_argument("--no-sounds", action="store_true", help="skip copying the ~200 MB of sound files")
     parser.add_argument("--no-prefabs", action="store_true", help="skip converting the prefabs (slow, ~1 GB of input)")
     args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    report = fingerprint(args.assets, args.game_version)
+    previous = previous_build(args.out / "data")
+    with tempfile.TemporaryDirectory(dir=args.out, prefix=".viewer-") as temp:
+        stage = Path(temp)
+        counts = build(args, stage)
+        report.update(
+            counts=counts,
+            previous=previous,
+            soundsCopied=not args.no_sounds,
+            prefabsIncluded=not args.no_prefabs,
+        )
+        if previous:
+            report["delta"] = {
+                key: count - previous["counts"][key]
+                for key, count in counts.items()
+                if key in previous["counts"]
+            }
+        write_json(stage / "data/build.json", report)
+        replace_output(stage, args.out)
+    print(f"Hytale {report['version'] or 'unknown'} · Assets.zip SHA-256 {report['sha256']}")
+    if previous:
+        changes = ", ".join(f"{key} {delta:+d}" for key, delta in report["delta"].items())
+        print(f"Change from {previous['version'] or 'unknown'}: {changes}")
 
+
+def build(args, stage):
     problems = []
-    assets_dir = args.out / "assets"
-    data_dir = args.out / "data"
+    assets_dir = stage / "assets"
+    assets_dir.mkdir()
+    data_dir = stage / "data"
     with zipfile.ZipFile(args.assets) as assets:
         names = set(assets.namelist())
         systems = read_assets(assets, names, PARTICLES_ROOT, SYSTEM_SUFFIX, problems)
@@ -119,6 +210,16 @@ def main():
     )
     for problem in problems:
         print("WARNING:", problem)
+    return {
+        "systems": len(systems),
+        "spawners": len(spawners),
+        "sounds": len(sounds),
+        "camera": len(camera),
+        "overlays": len(overlays),
+        "models": len(models),
+        "assets": len(asset_paths),
+        "prefabs": len(prefabs),
+    }
 
 
 def write_json(path, data):
@@ -211,8 +312,8 @@ def read_references(assets, names, json_files, known):
         except (ValueError, UnicodeDecodeError):
             continue
         if name.endswith("/TriggerVolumeData.json"):
-            for volume in data.get("Volumes", {}).values():
-                source = f"{name}#{volume.get('Name', '')}"
+            for key, volume in data.get("Volumes", {}).items():
+                source = f"{name}#{volume.get('Name') or key}"
                 asset_paths.append(source)
                 walk(volume, source)
         else:

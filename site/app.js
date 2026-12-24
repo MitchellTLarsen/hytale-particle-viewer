@@ -104,10 +104,16 @@ async function fetchJson(path) {
 }
 
 async function loadData() {
-  const [data, sounds, screen, models, references, assets, prefabs] = await Promise.all([
+  const [data, sounds, screen, models, references, assets, prefabs, build] = await Promise.all([
     ...['particles', 'sounds', 'screen', 'models', 'references', 'assets'].map((name) => fetchJson(`data/${name}.json`)),
     fetchJson('data/prefabs.json').catch(() => ({ prefabs: [], blocks: {} })),
+    fetchJson('data/build.json').catch(() => null),
   ]);
+  if (build?.version) {
+    const heading = document.querySelector('h1');
+    heading.querySelector('span').textContent = build.version;
+    heading.title = `Assets.zip SHA-256 ${build.sha256}`;
+  }
   state.related = createRelatedPanel(references, elements.related);
   state.systems = data.systems;
   state.problems = data.problems ?? [];

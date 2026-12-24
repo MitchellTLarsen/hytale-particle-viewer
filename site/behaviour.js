@@ -370,7 +370,7 @@ function volumeCard(volume, context) {
       name: 'map',
       label: 'Map',
       render: async () => {
-        const points = await context.load(context.instancePath.replace(/TriggerVolumeData\.json$/, 'PointData.json')).catch(() => null);
+        const points = await context.loadOptional(context.instancePath.replace(/TriggerVolumeData\.json$/, 'PointData.json'));
         const hrefFor = (name) => `#assets:${encodeURIComponent(`${context.instancePath}#${name}`)}`;
         return instanceMap({ instance: context.instance, points, focus: volume.Name, hrefFor });
       },

@@ -229,7 +229,7 @@ async function spawnsOf(name, context) {
 async function mapCard(path, context) {
   const folder = path.replace(/config\.json$/, 'resources/');
   const [instance, points] = await Promise.all(
-    ['TriggerVolumeData.json', 'PointData.json'].map((file) => context.load(folder + file).catch(() => null)),
+    ['TriggerVolumeData.json', 'PointData.json'].map((file) => context.loadOptional(folder + file)),
   );
   if (!Object.keys(instance?.Volumes ?? {}).length && !Object.keys(points?.Points ?? {}).length) return null;
   const card = element('section', undefined, 'card');

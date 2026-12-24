@@ -6,6 +6,7 @@ import { behaviourCard } from './behaviour.js';
 import { fillParameters } from './flow.js';
 import { chips, element } from './dom.js';
 import { jsonBlock, valueNode } from './links.js';
+import { instanceVolumes } from './map.js';
 import { worldCards } from './world.js';
 
 // Top-level fields worth a chip above the JSON when present.
@@ -37,6 +38,7 @@ function describe(path) {
 export function createAssetsTab(data, details, models, setViewer, references) {
   // Volumes come in file order; sorting puts them, like the files, in name order.
   const icons = data.icons ?? {};
+  const indexedFiles = new Set(data.assets.map((path) => path.split('#')[0]));
   const items = data.assets
     .map((path) => ({ path, ...describe(path), icon: icons[path] }))
     .sort((a, b) => a.path.localeCompare(b.path));
@@ -125,10 +127,12 @@ export function createAssetsTab(data, details, models, setViewer, references) {
     }
     if (ticket !== request) return;
     const context = { load, assetPath, refsFor, iconOf, link: valueNode };
+    // Instance maps can have volumes without points, or points without volumes.
+    context.loadOptional = (path) => indexedFiles.has(path) ? load(path).catch(() => null) : null;
     if (volume !== undefined) {
       context.instancePath = file;
       context.instance = asset;
-      context.volumes = Object.values(asset.Volumes ?? {});
+      context.volumes = instanceVolumes(asset);
       asset = context.volumes.find((v) => v.Name === volume) ?? {};
     }
 
