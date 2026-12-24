@@ -71,14 +71,24 @@ export function createSoundsTab(data, details) {
   }
 
   function playFile(file, { decibels = 0, pitch = 0, loop = false, delay = 0 } = {}) {
-    const audio = new Audio(assetUrl(file));
+    const audio = new Audio();
     const gain = decibelsToGain(decibels);
     audio.volume = gain * volume;
     audio.preservesPitch = false;
     audio.playbackRate = 2 ** (pitch / 12);
     audio.loop = loop;
-    const timer = setTimeout(() => audio.play().catch(showError), delay * 1000);
-    playing.push({ audio, timer, gain });
+    const entry = { audio, gain };
+    playing.push(entry);
+    entry.timer = setTimeout(async () => {
+      try {
+        const url = await assetUrl(file);
+        if (!playing.includes(entry)) return;
+        audio.src = url;
+        await audio.play();
+      } catch (error) {
+        if (playing.includes(entry)) showError(error);
+      }
+    }, delay * 1000);
   }
 
   function volumeSlider() {

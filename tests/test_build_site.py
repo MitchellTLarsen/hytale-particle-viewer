@@ -147,6 +147,40 @@ class BuildSiteFixtureTest(unittest.TestCase):
                 self.assertEqual(stream.read(size), (self.site / name).read_bytes())
             self.assertEqual(stream.read(), b"")
 
+    def test_browser_import_matches_fixture_indexes(self):
+        self.build()
+        archive = self.work / "compressed.zip"
+        with zipfile.ZipFile(self.assets) as original, zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as dest:
+            for name in original.namelist():
+                dest.writestr(name, original.read(name))
+        script = """
+            import assert from 'node:assert/strict';
+            import { openAsBlob, readFileSync } from 'node:fs';
+            import { readDirectory, readMember } from './site/archive.js';
+            import { buildIndexes, convertPrefab } from './site/archive-index.js';
+            import { releaseHistory } from './site/folder.js';
+            const [archive, data] = process.argv.slice(1);
+            const file = await openAsBlob(archive);
+            const { entries } = await readDirectory(file);
+            const indexes = await buildIndexes(file, entries);
+            const read = name => JSON.parse(readFileSync(data + '/' + name + '.json'));
+            for (const name of ['particles', 'sounds', 'screen', 'models', 'assets', 'references', 'search']) {
+                assert.deepEqual(JSON.parse(JSON.stringify(indexes[name])), read(name));
+            }
+            assert.deepEqual(JSON.parse(JSON.stringify(indexes.prefabs.blocks)), read('prefabs').blocks);
+            const prefab = await readMember(file, entries.get('Server/Prefabs/Fixture/Pad.prefab.json'));
+            assert.deepEqual(convertPrefab(JSON.parse(await prefab.text())), read('prefabs/Fixture/Pad'));
+            const baseline = releaseHistory(indexes, '0.8.1');
+            indexes.particles.systems.push({path: 'Ember'});
+            const patch = releaseHistory(indexes, '0.8.2', baseline);
+            assert.equal(patch.added.particles.Ember, '0.8.2');
+            assert.deepEqual(releaseHistory(indexes, '0.8.3', patch).added, patch.added);
+            assert.deepEqual(releaseHistory(indexes, '0.9.0', patch).added, {});
+            await assert.rejects(readDirectory(file.slice(0, 10)));
+        """
+        subprocess.run(["node", "--experimental-default-type=module", "--input-type=module",
+                        "-e", script, str(archive), str(self.site / "data")], cwd=ROOT, check=True)
+
     def test_pages_archive_contains_only_frontend(self):
         archive = self.work / "pages.zip"
         pack_pages(archive)

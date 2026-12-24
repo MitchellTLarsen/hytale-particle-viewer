@@ -5,7 +5,7 @@ import { frameAt, samplePose } from './blockyanim.js';
 import { buildModel } from './blockymodel.js';
 import { chips, element, formatNumber } from './dom.js';
 import { rawJson } from './links.js';
-import { assetUrl, loadJson } from './resources.js';
+import { setAsset, loadJson } from './resources.js';
 
 const GENERIC_NAMES = new Set(['Model', 'Models']);
 
@@ -215,7 +215,7 @@ export function createModelsTab(data, details, renderer, controls, makeSystem) {
     const picture = element('img', undefined, 'texture');
     picture.alt = '';
     onTexture = (texture) => {
-      picture.src = assetUrl(texture);
+      setAsset(picture, texture);
       picture.title = texture;
     };
     onTexture(textures[0]);

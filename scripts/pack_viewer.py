@@ -37,7 +37,7 @@ def pack_bundle(site, output):
 def pack_pages(output):
     """Only ship the frontend. Enforce browser-local resources even on a shared origin."""
     policy = (
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; "
         "img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"
     )
     html = (SITE / "index.html").read_text()
