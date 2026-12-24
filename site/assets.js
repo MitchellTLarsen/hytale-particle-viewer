@@ -7,6 +7,7 @@ import { fillParameters } from './flow.js';
 import { chips, element } from './dom.js';
 import { jsonBlock, valueNode } from './links.js';
 import { instanceVolumes } from './map.js';
+import { assetUrl, loadJson } from './resources.js';
 import { worldCards } from './world.js';
 
 // Top-level fields worth a chip above the JSON when present.
@@ -16,7 +17,7 @@ const stem = (path) => path.split('/').pop().replace(/\.json$/, '');
 
 function iconImage(icon) {
   const image = element('img', undefined, 'icon');
-  image.src = 'assets/' + icon;
+  image.src = assetUrl(icon);
   image.alt = '';
   return image;
 }
@@ -60,10 +61,7 @@ export function createAssetsTab(data, details, models, setViewer, references) {
 
   function load(file) {
     if (!cache.has(file)) {
-      const loading = fetch('data/json/' + file).then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      });
+      const loading = loadJson('data/json/' + file);
       loading.catch(() => cache.delete(file));
       cache.set(file, loading);
     }

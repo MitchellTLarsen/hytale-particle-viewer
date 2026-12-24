@@ -7,6 +7,7 @@ import { createModelsTab } from './models.js';
 import { createPins } from './pins.js';
 import { createRelatedPanel } from './related.js';
 import { Renderer } from './render.js';
+import { assetUrl, closeBundle, loadJson, openBundle } from './resources.js';
 import { createPrefabsTab } from './prefabs.js';
 import { createScreenTab } from './screen.js';
 import { createSearch } from './search.js';
@@ -98,21 +99,15 @@ function makeSystem(id) {
   return system ? new SystemInstance(system.data, (spawnerId) => resolveSpawner(spawnerId, system.path)?.data) : null;
 }
 
-async function fetchJson(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-  return response.json();
-}
-
 async function loadData() {
   const [data, sounds, screen, models, references, assets, prefabs, build, releases] = await Promise.all([
-    ...['particles', 'sounds', 'screen', 'models', 'references', 'assets'].map((name) => fetchJson(`data/${name}.json`)),
-    fetchJson('data/prefabs.json').catch(() => ({ prefabs: [], blocks: {} })),
-    fetchJson('data/build.json').catch(() => null),
-    fetchJson('data/releases.json').catch(() => null),
+    ...['particles', 'sounds', 'screen', 'models', 'references', 'assets'].map((name) => loadJson(`data/${name}.json`)),
+    loadJson('data/prefabs.json').catch(() => ({ prefabs: [], blocks: {} })),
+    loadJson('data/build.json').catch(() => null),
+    loadJson('data/releases.json').catch(() => null),
   ]);
   if (build?.version) {
-    const heading = document.querySelector('h1');
+    const heading = document.querySelector('#topbar h1');
     heading.querySelector('span').textContent = build.version;
     heading.title = `Assets.zip SHA-256 ${build.sha256}`;
   }
@@ -215,7 +210,7 @@ function itemButton(tab, item, selected) {
     const icon = element('img', undefined, 'icon');
     icon.loading = 'lazy';
     icon.alt = '';
-    icon.src = 'assets/' + item.icon;
+    icon.src = assetUrl(item.icon);
     button.append(icon);
   }
   button.append(element('span', parts.pop(), 'name'));
@@ -435,7 +430,7 @@ function spawnerTable(groups) {
     const textureCell = element('td');
     if (s.Particle?.Texture) {
       const image = element('img', undefined, 'thumb');
-      image.src = 'assets/' + s.Particle.Texture;
+      image.src = assetUrl(s.Particle.Texture);
       image.title = s.Particle.Texture;
       image.alt = '';
       textureCell.append(image);
@@ -568,6 +563,42 @@ function showError(message) {
   elements.details.replaceChildren(element('p', message, 'error'));
 }
 
+function showImporter() {
+  const panel = document.getElementById('import');
+  const input = document.getElementById('bundle');
+  const choose = document.getElementById('choose-bundle');
+  const status = document.getElementById('import-status');
+  const change = document.getElementById('change-bundle');
+  const show = (importing) => {
+    panel.hidden = !importing;
+    document.getElementById('topbar').hidden = importing;
+    document.getElementById('app').hidden = importing;
+  };
+  show(true);
+  choose.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    choose.disabled = true;
+    status.textContent = 'Opening bundle…';
+    try {
+      await openBundle(file);
+      await loadData();
+    } catch (error) {
+      closeBundle();
+      status.textContent = `Could not open the bundle. ${error.message}`;
+      input.value = '';
+      choose.disabled = false;
+      return;
+    }
+    show(false);
+    change.hidden = false;
+    // A fresh page clears model, texture, search and playback caches together.
+    change.addEventListener('click', () => location.reload());
+    startViewer();
+  });
+}
+
 async function main() {
   try {
     renderer = new Renderer(elements.canvas);
@@ -575,15 +606,16 @@ async function main() {
     showError(`Could not start WebGL: ${error.message}`);
     return;
   }
+  if (document.body.dataset.source === 'bundle' || location.hostname.endsWith('.github.io')) return showImporter();
   try {
     await loadData();
-  } catch (error) {
-    showError(
-      `Could not load the data (${error.message}). Run "python3 build_site.py", then serve the ` +
-        'site folder with "python3 -m http.server -d site 8000" and open http://localhost:8000.',
-    );
-    return;
+  } catch {
+    return showImporter();
   }
+  startViewer();
+}
+
+function startViewer() {
   wireControls();
   createSearch(document.getElementById('search-all'), document.getElementById('search-results'), Object.values(state.tabs));
   selectFromHash();

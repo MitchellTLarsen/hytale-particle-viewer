@@ -65,6 +65,35 @@ directories after extraction, so removed assets and files skipped by these optio
 The generated `site/data/` and `site/assets/` contain Hypixel's assets. They are git-ignored;
 keep them on your machine and check Hytale's terms before publishing them anywhere.
 
+## GitHub Pages prototype
+
+Build the local viewer first, then run these commands from the repository root.
+
+```bash
+python3 scripts/pack_viewer.py bundle local.htviewer
+python3 scripts/pack_viewer.py pages pages.zip
+```
+
+Keep `local.htviewer` private. It contains the generated data and media. The Pages archive
+contains the HTML, CSS, JavaScript and `.nojekyll`. To preview it under a project subpath,
+extract it into a fresh directory and serve the parent directory.
+
+```bash
+python3 -m zipfile -e pages.zip preview/hytale-particle-viewer
+python3 -m http.server --bind 127.0.0.1 -d preview 8000
+```
+
+Open `http://127.0.0.1:8000/hytale-particle-viewer/`, click **Open bundle** and select
+`local.htviewer`. The browser reads the bundle directory and tab indexes first. Search,
+models, sounds and prefabs load on demand from file slices. The Pages package blocks network
+requests for data. **Change bundle** reloads the page to clear caches, then lets you select a
+new file. Pins and notes stay in browser storage. Rebuild and repack after updating Hytale.
+
+For a Pages release, run CI and review the file list with `python3 -m zipfile -l pages.zip`.
+Use only the extracted code package as the Pages root after publication approval. The local
+HTTP workflow avoids the extra bundle copy. The Pages workflow needs space for the bundle
+on disk and uses no persistent browser cache for game files.
+
 ## Updating for a stable Hytale release
 
 1. Update the local release install and stop the viewer server. Run `python3 build_site.py`

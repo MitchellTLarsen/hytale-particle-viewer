@@ -5,6 +5,7 @@
 import { buildModel, FLOATS_PER_VERTEX } from './blockymodel.js';
 import { chips, element } from './dom.js';
 import { frameCamera } from './models.js';
+import { assetUrl, loadJson } from './resources.js';
 
 const MODEL_UNITS = 32; // block models use 32 units per block
 const MARKER_SIZE = 0.4;
@@ -57,11 +58,6 @@ export function createPrefabsTab(data, details, renderer, lookup) {
   const modelCache = new Map();
   let request = 0;
 
-  const loadJson = async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
-  };
   const loadModel = (path) => {
     if (!modelCache.has(path)) modelCache.set(path, loadJson('assets/' + path).then(buildModel).catch(() => null));
     return modelCache.get(path);
@@ -136,7 +132,7 @@ export function createPrefabsTab(data, details, renderer, lookup) {
       const icon = lookup.iconOf(name);
       if (icon) {
         const image = element('img', undefined, 'icon');
-        image.src = 'assets/' + icon;
+        image.src = assetUrl(icon);
         image.alt = '';
         row.append(image);
       }

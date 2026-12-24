@@ -5,7 +5,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-python3 -m py_compile build_site.py tests/*.py
+python3 -m py_compile build_site.py scripts/pack_viewer.py tests/*.py
 for file in site/*.js; do
   node --check "$file"
 done
