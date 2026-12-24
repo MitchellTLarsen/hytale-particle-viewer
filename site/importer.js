@@ -1,6 +1,49 @@
 import { folderFiles, folderStorage, selectedFiles } from './folder.js';
 import { closeSource, openArchive, openBundle } from './resources.js';
 
+const folderGuides = {
+  Windows: {
+    path: '%APPDATA%\\Hytale\\install\\release\\package\\game\\latest',
+    navigation: 'Click the address bar, paste the path and press Enter.',
+  },
+  macOS: {
+    path: '~/Library/Application Support/Hytale/install/release/package/game/latest',
+    navigation: 'Press ⌘ Shift G to open Go to Folder, paste the path and press Return.',
+  },
+  Linux: {
+    path: '~/.local/share/Hytale/install/release/package/game/latest',
+    navigation: 'Press Ctrl L to edit the location, paste the path and press Enter. If you set XDG_DATA_HOME, use it in place of ~/.local/share.',
+  },
+};
+
+function setupFolderGuide() {
+  const platform = document.getElementById('platform');
+  const path = document.getElementById('folder-path');
+  const navigation = document.getElementById('folder-navigation');
+  const copy = document.getElementById('copy-path');
+  const status = document.getElementById('import-status');
+  const system = navigator.userAgentData?.platform ?? navigator.platform;
+  platform.value = /Mac/.test(system) ? 'macOS' : /Linux/.test(system) ? 'Linux' : 'Windows';
+  function update() {
+    const guide = folderGuides[platform.value];
+    path.textContent = guide.path;
+    navigation.textContent = guide.navigation;
+    status.textContent = '';
+  }
+  platform.addEventListener('change', update);
+  update();
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(path.textContent);
+      status.textContent = 'Folder path copied.';
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(path);
+      status.textContent = 'Copy the selected path using your keyboard.';
+    }
+  });
+}
+
 export async function showImporter(loadData, startViewer) {
   const panel = document.getElementById('import');
   const folder = document.getElementById('folder');
@@ -16,6 +59,7 @@ export async function showImporter(loadData, startViewer) {
     document.getElementById('topbar').hidden = importing;
     document.getElementById('app').hidden = importing;
   };
+  setupFolderGuide();
   show(true);
   const storage = await folderStorage().catch(() => null);
   let saved = await storage?.read().catch(() => null);

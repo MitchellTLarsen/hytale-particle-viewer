@@ -9,7 +9,27 @@
   <body>
     <section id="import" hidden>
       <h1>Hytale <span>reference viewer</span></h1>
-      <p>Choose the Hytale game folder containing <strong>Assets.zip</strong>.</p>
+      <p>Select the folder containing <strong>Assets.zip</strong>.</p>
+      <section id="folder-guide" aria-labelledby="guide-heading">
+        <div class="guide-header">
+          <h2 id="guide-heading">Find your game folder</h2>
+          <select id="platform" aria-label="Operating system">
+            <option>Windows</option>
+            <option>macOS</option>
+            <option>Linux</option>
+          </select>
+        </div>
+        <div class="path-row">
+          <code id="folder-path"></code>
+          <button id="copy-path" aria-describedby="folder-path">Copy path</button>
+        </div>
+        <ol>
+          <li>Copy the path and click <strong>Select assets folder</strong>.</li>
+          <li id="folder-navigation"></li>
+          <li>Confirm the <strong>latest</strong> folder that contains <strong>Assets.zip</strong>.</li>
+        </ol>
+        <p class="muted">If you changed the install location, find <strong>Assets.zip</strong> in your Hytale installation and select its parent folder.</p>
+      </section>
       <input type="file" id="folder" webkitdirectory hidden />
       <button id="choose-folder">Select assets folder</button>
       <button id="reconnect" hidden>Reconnect folder</button>

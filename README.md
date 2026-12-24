@@ -67,10 +67,19 @@ keep them on your machine and check Hytale's terms before publishing them anywhe
 
 ## Open an installed game folder
 
-In the Pages viewer, choose **Select assets folder** and select the Hytale folder
-containing `Assets.zip`. On macOS the default folder is
-`~/Library/Application Support/Hytale/install/release/package/game/latest/`.
-You can also choose the Hytale install root for the standard release layout.
+In the Pages viewer, copy the folder path for your operating system and click **Select
+assets folder**. Paste the path using the shortcut below, then confirm the folder
+containing `Assets.zip`. If you changed the install location, locate `Assets.zip`
+inside your Hytale installation and choose its parent folder.
+
+| System | Default folder | How to open it in the picker |
+| --- | --- | --- |
+| Windows | `%APPDATA%\Hytale\install\release\package\game\latest` | Paste into the address bar and press Enter. |
+| macOS | `~/Library/Application Support/Hytale/install/release/package/game/latest` | Press ⌘ Shift G, paste and press Return. |
+| Linux | `~/.local/share/Hytale/install/release/package/game/latest` | Press Ctrl L, paste and press Enter. Use your `XDG_DATA_HOME` if configured. |
+
+The [Hytale Server Manual](https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual)
+lists the launcher installation paths. The viewer also accepts the Hytale install root.
 
 The viewer indexes the archive in a browser worker. It reads the version from
 `Server/HytaleServer.jar` when available, loads media and prefab bodies on demand,
