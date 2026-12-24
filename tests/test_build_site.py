@@ -94,6 +94,30 @@ class BuildSiteFixtureTest(unittest.TestCase):
         paths = self.read_json("assets.json")["assets"]
         self.assertEqual([p for p in paths if p.startswith(path)], [f"{path}#first", f"{path}#second", f"{path}#Exit"])
 
+    def test_release_markers_survive_patches_and_reset_at_major_update(self):
+        self.build("--game-version", "0.8.1")
+        self.assertEqual(self.read_json("releases.json")["added"], {})
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Particles/Fixture/Flame.particlesystem", "{}")
+            archive.writestr("Server/Prefabs/Fixture/Tower.prefab.json", "{}")
+        self.build("--game-version", "0.8.2")
+        self.build("--game-version", "0.8.2", "--no-prefabs")
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Audio/SoundEvents/Fixture/Ring.json", "{}")
+        self.build("--game-version", "0.8.3")
+        self.assertEqual(self.read_json("releases.json")["added"], {
+            "particles": {"Fixture/Flame": "0.8.2"},
+            "prefabs": {"Fixture/Tower": "0.8.2"},
+            "sounds": {"Fixture/Ring": "0.8.3"},
+            "assets": {"Server/Audio/SoundEvents/Fixture/Ring.json": "0.8.3"},
+        })
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Item/Items/New.json", "{}")
+        self.build("--game-version", "0.9.0")
+        self.assertEqual(self.read_json("releases.json")["added"], {
+            "assets": {"Server/Item/Items/New.json": "0.9.0"},
+        })
+
     def test_unknown_spawner_is_reported(self):
         broken = self.work / "broken.zip"
         with zipfile.ZipFile(self.assets) as source, zipfile.ZipFile(broken, "w") as dest:

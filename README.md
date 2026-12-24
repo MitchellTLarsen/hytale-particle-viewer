@@ -35,6 +35,11 @@ Each tab has its own accent colour; nodes, arrows, volume events and Used by cat
 colour-coded by kind. The view's playback controls float over it; model pickers (Animate, animation, texture) sit at
 its top left. Drag the bar under the view to resize it; the height is remembered.
 
+**✦** marks an asset added since the previous build. Hover over the symbol or open the
+asset to see its release. The sidebar filter shows all new entries or one release across
+the six tabs. It combines with the name search and test visibility. Follow a link outside
+the selected release to clear the filter.
+
 A **Used by** panel on the right lists the server assets that use the picked item (NPC roles,
 items and blocks, interactions, entity effects, trigger volumes and so on), when there are any;
 each entry opens in the Assets tab. Every JSON view is colour-coded, and names of things the
@@ -72,6 +77,11 @@ keep them on your machine and check Hytale's terms before publishing them anywhe
    directory. The first upgrade from older indexes compares counts with an unknown version.
    Compare full builds for release checks. The header shows the version and its tooltip
    shows the archive hash.
+   `data/releases.json` tracks introductions by tab and path, including renamed paths.
+   The first build establishes a baseline. Rebuild into the same output directory to
+   retain markers through patches. A major update such as 0.8 → 0.9 clears earlier
+   markers and marks paths added since the last build. Skipping prefabs preserves their
+   last full baseline. A partial release label indicates incomplete historical coverage.
 3. Restart the local server and reload the page. Check an animated particle, a sound
    and its waveform, a camera shake and overlay, a textured model, a server asset and
    a prefab. Follow an item’s model link and the model’s **Used by** link back. Check

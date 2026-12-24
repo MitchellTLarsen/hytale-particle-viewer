@@ -254,6 +254,28 @@ h1 span {
   width: 100%;
 }
 
+#release {
+  margin-top: 8px;
+  width: 100%;
+  font-size: 13px;
+}
+
+.new-asset {
+  color: #6be4c7;
+  flex: none;
+}
+
+h2 .new-asset {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.empty-list {
+  color: var(--muted);
+  margin: 16px;
+}
+
 .finder-row {
   display: flex;
   justify-content: space-between;

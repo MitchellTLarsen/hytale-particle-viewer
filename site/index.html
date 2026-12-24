@@ -26,6 +26,10 @@
       <aside id="sidebar">
         <div id="finder">
           <input id="search" type="search" placeholder="Search by name or folder" autocomplete="off" />
+          <select id="release" aria-label="Filter by release" hidden>
+            <option value="">All releases</option>
+            <option value="new">✦ New assets</option>
+          </select>
           <div class="finder-row">
             <label title="Show the _Test and _Example folders"><input id="show-hidden" type="checkbox" /> Include tests</label>
             <span id="count"></span>

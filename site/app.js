@@ -35,6 +35,7 @@ const elements = {
   tabs: document.getElementById('tabs'),
   list: document.getElementById('list'),
   search: document.getElementById('search'),
+  release: document.getElementById('release'),
   showHidden: document.getElementById('show-hidden'),
   count: document.getElementById('count'),
   viewer: document.getElementById('viewer'),
@@ -104,10 +105,11 @@ async function fetchJson(path) {
 }
 
 async function loadData() {
-  const [data, sounds, screen, models, references, assets, prefabs, build] = await Promise.all([
+  const [data, sounds, screen, models, references, assets, prefabs, build, releases] = await Promise.all([
     ...['particles', 'sounds', 'screen', 'models', 'references', 'assets'].map((name) => fetchJson(`data/${name}.json`)),
     fetchJson('data/prefabs.json').catch(() => ({ prefabs: [], blocks: {} })),
     fetchJson('data/build.json').catch(() => null),
+    fetchJson('data/releases.json').catch(() => null),
   ]);
   if (build?.version) {
     const heading = document.querySelector('h1');
@@ -140,6 +142,20 @@ async function loadData() {
     state.tabs[tab.name] = tab;
   }
   state.tabs.prefabs = createPrefabsTab(prefabs, elements.details, renderer, state.tabs.assets.lookup);
+  const versions = new Set();
+  for (const tab of Object.values(state.tabs)) {
+    const added = releases?.added?.[tab.name] ?? {};
+    for (const item of tab.items) {
+      if (!Object.hasOwn(added, item.path)) continue;
+      item.release = added[item.path];
+      versions.add(item.release);
+    }
+  }
+  for (const version of [...versions].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) {
+    const partial = releases.partial?.includes(version) ? ' (partial)' : '';
+    elements.release.add(new Option(`Added in ${version}${partial}`, version));
+  }
+  elements.release.hidden = versions.size === 0;
   configureLinks(linkTargets());
 }
 
@@ -172,10 +188,16 @@ function linkTargets() {
 
 const itemHash = (tab, item) => `${tab.name}:${encodeURIComponent(item?.path ?? '')}`;
 
+function matchesRelease(item) {
+  const release = elements.release.value;
+  return !release || (release === 'new' ? Boolean(item.release) : item.release === release);
+}
+
 function visibleItems() {
   const query = elements.search.value.trim().toLowerCase();
   return state.tab.items.filter(
     (item) =>
+      matchesRelease(item) &&
       (elements.showHidden.checked || !isHiddenFolder(item.path)) && (!query || item.path.toLowerCase().includes(query)),
   );
 }
@@ -183,6 +205,12 @@ function visibleItems() {
 function itemButton(tab, item, selected) {
   const button = document.createElement('button');
   const parts = item.id.split('/');
+  if (item.release) {
+    const marker = element('span', '✦', 'new-asset');
+    marker.title = `Added in ${item.release}`;
+    marker.setAttribute('aria-label', marker.title);
+    button.append(marker);
+  }
   if (item.icon) {
     const icon = element('img', undefined, 'icon');
     icon.loading = 'lazy';
@@ -209,7 +237,7 @@ function listGroup(title, buttons, open) {
 function renderList() {
   const tab = state.tab;
   const items = visibleItems();
-  const searching = elements.search.value.trim() !== '';
+  const searching = elements.search.value.trim() !== '' || elements.release.value !== '';
   const selected = state.selected[tab.name];
   const byGroup = new Map();
   for (const item of items) {
@@ -218,10 +246,9 @@ function renderList() {
     byGroup.get(name).push(item);
   }
   const fragment = document.createDocumentFragment();
-  const pinned = state.pins
-    .pinnedIn(tab.name)
-    .map((path) => tab.items.find((item) => item.path === path))
-    .filter(Boolean);
+  const pinnedPaths = state.pins.pinnedIn(tab.name);
+  const visible = pinnedPaths.length ? new Map(items.map((item) => [item.path, item])) : null;
+  const pinned = pinnedPaths.map((path) => visible.get(path)).filter(Boolean);
   if (pinned.length) {
     const pinnedGroup = listGroup(`★ Pinned (${pinned.length})`, pinned.map((item) => itemButton(tab, item, selected)), true);
     pinnedGroup.classList.add('pinned');
@@ -232,6 +259,7 @@ function renderList() {
     fragment.append(listGroup(`${name} (${groupItems.length})`, groupItems.map((item) => itemButton(tab, item, selected)), open));
   }
   elements.list.replaceChildren(fragment);
+  if (!items.length) elements.list.append(element('p', 'No matching assets', 'empty-list'));
   elements.count.textContent = `${items.length} of ${tab.items.length} ${tab.noun}`;
 }
 
@@ -251,7 +279,8 @@ function moveSelection(step) {
   const items = visibleItems();
   if (items.length === 0) return;
   const index = items.indexOf(state.selected[state.tab.name]);
-  location.hash = itemHash(state.tab, items[(index + step + items.length) % items.length]);
+  const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length;
+  location.hash = itemHash(state.tab, items[next]);
 }
 
 function showTab(tab) {
@@ -296,6 +325,10 @@ function selectFromHash() {
   const item =
     tab.items.find((i) => i.path === path) ?? state.selected[tab.name] ?? tab.items.find((i) => !isHiddenFolder(i.path));
   if (!item) return;
+  if (path && !matchesRelease(item)) {
+    elements.release.value = '';
+    if (tab === state.tab) renderList();
+  }
   if (tab !== state.tab) showTab(tab);
   state.selected[tab.name] = item;
   tab.select(item);
@@ -303,6 +336,9 @@ function selectFromHash() {
     renderList();
     markSelected();
   });
+  if (item.release) {
+    elements.details.querySelector('h2')?.append(element('span', `✦ Added in ${item.release}`, 'new-asset'));
+  }
   state.related.show(tab.name, item);
   markSelected();
 }
@@ -428,9 +464,14 @@ function restartAll() {
 function wireControls() {
   for (const button of elements.tabs.querySelectorAll('button')) {
     const tab = state.tabs[button.dataset.tab];
-    button.addEventListener('click', () => (location.hash = itemHash(tab, state.selected[tab.name])));
+    button.addEventListener('click', () => {
+      const selected = state.selected[tab.name];
+      const item = selected && matchesRelease(selected) ? selected : tab.items.find(matchesRelease);
+      location.hash = itemHash(tab, item);
+    });
   }
   elements.search.addEventListener('input', renderList);
+  elements.release.addEventListener('change', renderList);
   elements.showHidden.addEventListener('change', renderList);
   elements.restart.addEventListener('click', restartAll);
   elements.pause.addEventListener('click', togglePause);
