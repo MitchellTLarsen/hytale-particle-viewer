@@ -207,7 +207,7 @@ export async function buildIndexes(file, directory) {
     } else if (name.startsWith('Server/Audio/SoundEvents/')) sounds.push(entry('Server/Audio/SoundEvents/'));
     else if (name.startsWith('Server/Camera/')) camera.push(entry('Server/Camera/'));
   }
-  if (!systems.length || !json.size) throw new Error('Choose the Hytale installation containing Assets.zip.');
+  if (!systems.length || !json.size) throw new Error('Choose Assets.zip from your Hytale installation.');
   const ids = (entries) => new Set(entries.map((entry) => entry.id));
   const known = { particle: ids(systems), sound: ids(sounds), camera: ids(camera),
     modelAsset: new Set([...json.keys()].filter((path) => path.startsWith('Server/Models/')).map(stem)),

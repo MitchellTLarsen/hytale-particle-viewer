@@ -182,7 +182,7 @@ input[type='range'] {
   font-size: 13px;
 }
 
-#import #choose-folder {
+#import #choose-archive {
   padding: 10px 20px;
   color: #111317;
   background: var(--accent);
