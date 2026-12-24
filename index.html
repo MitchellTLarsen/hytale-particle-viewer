@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hytale reference viewer</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-source="bundle">
+    <section id="import" hidden>
+      <h1>Hytale <span>reference viewer</span></h1>
+      <p>Open a local viewer bundle to browse your Hytale assets.</p>
+      <input type="file" id="bundle" accept=".htviewer" hidden />
+      <button id="choose-bundle">Open bundle</button>
+      <p id="import-status" role="status"></p>
+      <p class="muted">Build a bundle from your Hytale installation with these commands.</p>
+      <pre>python3 build_site.py
+python3 scripts/pack_viewer.py bundle local.htviewer</pre>
+    </section>
+    <header id="topbar">
+      <h1>Hytale <span>reference</span></h1>
+      <nav id="tabs">
+        <button data-tab="particles">Particles</button>
+        <button data-tab="sounds">Sounds</button>
+        <button data-tab="screen">Screen</button>
+        <button data-tab="models">Models</button>
+        <button data-tab="assets">Assets</button>
+        <button data-tab="prefabs">Prefabs</button>
+      </nav>
+      <div id="global-search">
+        <input id="search-all" type="search" placeholder="Search everything" autocomplete="off" />
+        <div id="search-results" hidden></div>
+      </div>
+      <button id="change-bundle" hidden>Change bundle</button>
+    </header>
+    <div id="app">
+      <aside id="sidebar">
+        <div id="finder">
+          <input id="search" type="search" placeholder="Search by name or folder" autocomplete="off" />
+          <select id="release" aria-label="Filter by release" hidden>
+            <option value="">All releases</option>
+            <option value="new">✦ New assets</option>
+          </select>
+          <div class="finder-row">
+            <label title="Show the _Test and _Example folders"><input id="show-hidden" type="checkbox" /> Include tests</label>
+            <span id="count"></span>
+          </div>
+        </div>
+        <nav id="list"></nav>
+      </aside>
+      <main>
+        <section id="viewer">
+          <div id="stage">
+            <canvas id="canvas"></canvas>
+            <img id="overlay" alt="" hidden />
+            <div id="model-controls" class="toolbar top-left" hidden></div>
+            <span id="stats" class="badge top-right"></span>
+            <div id="controls" class="toolbar bottom-left">
+              <button id="restart" title="Restart (R)">Restart</button>
+              <button id="pause" title="Pause (Space)">Pause</button>
+              <select id="speed" title="Playback speed">
+                <option value="0.1">0.1x</option>
+                <option value="0.25">0.25x</option>
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="2">2x</option>
+              </select>
+              <label><input id="grid" type="checkbox" checked /> Grid</label>
+              <input id="background" type="color" value="#1b1d22" title="Background colour" />
+            </div>
+            <span
+              class="badge bottom-right help"
+              title="Drag: orbit. Shift-drag or right-drag: pan. Wheel: zoom. Double-click: reset view. Up/Down: next item. Space: pause. R: restart."
+              >Controls ?</span
+            >
+          </div>
+        </section>
+        <div id="splitter" title="Drag to resize the view"></div>
+        <section id="details"></section>
+      </main>
+      <aside id="related" hidden></aside>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
