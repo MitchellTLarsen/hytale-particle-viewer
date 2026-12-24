@@ -1,7 +1,38 @@
-# Hytale reference viewer (proof of concept)
+# Hytale reference viewer
 
-A static web page that browses Hytale's effects, models, server assets and prefabs from
-`Assets.zip`, as a reference for building worlds, in six tabs:
+**[Open the live viewer](https://mitchelltlarsen.github.io/hytale-particle-viewer/)**
+
+Browse Hytale's particles, sounds, models, server assets and prefabs from your installed
+game. You need a browser with WebGL2 and a local Hytale installation. The viewer keeps
+game files on your device. You can start without Python or a generated bundle.
+
+## Open your game folder
+
+1. Open the viewer and choose your operating system. Click **Copy path**.
+2. Click **Select assets folder** and use the shortcut below to paste the path.
+3. Select the folder containing `Assets.zip` and allow read access when prompted.
+   For a custom installation, find `Assets.zip` and select its parent folder.
+
+| System | Default folder | How to open it in the picker |
+| --- | --- | --- |
+| Windows | `%APPDATA%\Hytale\install\release\package\game\latest` | Paste into the address bar and press Enter. |
+| macOS | `~/Library/Application Support/Hytale/install/release/package/game/latest` | Press ⌘ Shift G, paste and press Return. |
+| Linux | `~/.local/share/Hytale/install/release/package/game/latest` | Press Ctrl L, paste and press Enter. Use your `XDG_DATA_HOME` if configured. |
+
+The [Hytale Server Manual](https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual)
+lists the launcher installation paths. The viewer also accepts the Hytale install root.
+
+The viewer reads `Assets.zip` in your browser and loads media and prefabs as you open them.
+It reads the game version from `Server/HytaleServer.jar` when available. Your first folder
+import establishes a baseline for release markers. Later imports compare paths with that
+browser's previous import.
+
+Browsers that support saved folder handles can reopen the folder and check the archive
+on startup while read permission lasts. Choose **Reconnect folder** to renew access.
+Other browsers ask you to select the folder again. **Change source** returns to the
+picker, where **Forget saved folder** clears its handle and release history.
+
+## What you can explore
 
 - **Particles:** every particle system, with an approximate live preview in WebGL2.
 - **Sounds:** every sound event, playable in the browser, with the played file's waveform.
@@ -46,9 +77,9 @@ each entry opens in the Assets tab. Every JSON view is colour-coded, and names o
 viewer can show are links: a role's `Appearance` opens its model asset, the asset's `Model` opens the model, an
 interaction's `SystemId` opens the particle system, and so on.
 
-No dependencies beyond Python 3 and a browser.
+## Run locally
 
-## Use
+To generate the indexes and serve the viewer locally, use Python 3 and a browser.
 
 ```bash
 python3 build_site.py                    # reads Assets.zip, writes site/data and site/assets
@@ -65,38 +96,12 @@ directories after extraction, so removed assets and files skipped by these optio
 The generated `site/data/` and `site/assets/` contain Hypixel's assets. They are git-ignored;
 keep them on your machine and check Hytale's terms before publishing them anywhere.
 
-## Open an installed game folder
-
-In the Pages viewer, copy the folder path for your operating system and click **Select
-assets folder**. Paste the path using the shortcut below, then confirm the folder
-containing `Assets.zip`. If you changed the install location, locate `Assets.zip`
-inside your Hytale installation and choose its parent folder.
-
-| System | Default folder | How to open it in the picker |
-| --- | --- | --- |
-| Windows | `%APPDATA%\Hytale\install\release\package\game\latest` | Paste into the address bar and press Enter. |
-| macOS | `~/Library/Application Support/Hytale/install/release/package/game/latest` | Press ⌘ Shift G, paste and press Return. |
-| Linux | `~/.local/share/Hytale/install/release/package/game/latest` | Press Ctrl L, paste and press Enter. Use your `XDG_DATA_HOME` if configured. |
-
-The [Hytale Server Manual](https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual)
-lists the launcher installation paths. The viewer also accepts the Hytale install root.
-
-The viewer indexes the archive in a browser worker. It reads the version from
-`Server/HytaleServer.jar` when available, loads media and prefab bodies on demand,
-and keeps game files on your device. The first folder import establishes a baseline for
-release markers. Later imports compare paths with the previous browser-local baseline.
-
-Browsers that support saved folder handles can reopen the folder and check the archive
-on startup while read permission lasts. Choose **Reconnect folder** to renew access.
-Other browsers ask you to select the folder again. **Change source** returns to the
-picker, where **Forget saved folder** clears its handle and release history.
-
 **Open bundle** still accepts a private `.htviewer` file made with
 `python3 scripts/pack_viewer.py bundle local.htviewer` after a local build.
 For a local web server with generated data, append `?choose=1` to the viewer URL
 to open the picker instead.
 
-## GitHub Pages
+## Preview and publish the GitHub Pages package
 
 The Pages archive contains the HTML, CSS, JavaScript and `.nojekyll`. To preview it
 under a project subpath, extract it into a fresh directory and serve the parent directory.
@@ -114,6 +119,11 @@ For a Pages release, run CI and review the file list with `python3 -m zipfile -l
 Use only the extracted code package as the `gh-pages` branch root after publication approval.
 
 ## Updating for a stable Hytale release
+
+For the live viewer, update Hytale and reload the page. Reconnect or select the folder
+again if prompted. The viewer reads the current archive on each import.
+
+For a local compatibility check, use this workflow.
 
 1. Update the local release install and stop the viewer server. Run `python3 build_site.py`
    for a full build. For a standalone archive use
@@ -167,7 +177,9 @@ GitHub Actions artifacts or GitHub Pages.
 
 ## How it works
 
-- `build_site.py` writes eight JSON indexes and `build.json`, copies the textures,
+- The live viewer uses `site/index-worker.js` and `site/archive-index.js` to index the
+  selected archive in the browser. `site/archive.js` reads ZIP entries on demand.
+- For a local build, `build_site.py` writes eight JSON indexes and `build.json`, copies the textures,
   sound files and models they reference from `Common/`, and copies every scanned server and
   cosmetic JSON file to `site/data/json/` for the Assets tab:
   - `particles.json`: `Server/Particles/**/*.particlesystem` and `*.particlespawner`.
