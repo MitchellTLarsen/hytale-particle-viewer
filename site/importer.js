@@ -46,6 +46,8 @@ function setupFolderGuide() {
 
 export async function showImporter(loadData, startViewer) {
   const panel = document.getElementById('import');
+  const archive = document.getElementById('archive');
+  const openZip = document.getElementById('choose-archive');
   const folder = document.getElementById('folder');
   const bundle = document.getElementById('bundle');
   const choose = document.getElementById('choose-folder');
@@ -64,7 +66,7 @@ export async function showImporter(loadData, startViewer) {
   const storage = await folderStorage().catch(() => null);
   let saved = await storage?.read().catch(() => null);
   const busy = (value) => {
-    for (const button of [choose, open, reconnect, forget]) button.disabled = value;
+    for (const button of [openZip, choose, open, reconnect, forget]) button.disabled = value;
   };
 
   async function load(source, handle) {
@@ -77,6 +79,7 @@ export async function showImporter(loadData, startViewer) {
     } catch (error) {
       closeSource();
       status.textContent = error.name === 'AbortError' ? '' : error.message;
+      archive.value = '';
       bundle.value = '';
       folder.value = '';
       busy(false);
@@ -93,6 +96,19 @@ export async function showImporter(loadData, startViewer) {
     startViewer();
   }
 
+  openZip.addEventListener('click', () => archive.click());
+  archive.addEventListener('change', () => {
+    const file = archive.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.zip')) {
+      status.textContent = 'Choose Assets.zip from your Hytale installation.';
+      archive.value = '';
+      return;
+    }
+    // A single file grants no access to the server manifest. Leave saved folder history intact.
+    load(async () => { await openArchive({ file }); });
+  });
+
   async function selectFolder(handle) {
     if (!handle) return;
     await load(async () => openArchive(await folderFiles(handle), saved?.history), handle);
@@ -102,10 +118,7 @@ export async function showImporter(loadData, startViewer) {
     try {
       await selectFolder(await window.showDirectoryPicker({ mode: 'read', id: 'hytale' }));
     } catch (error) {
-      if (error.name !== 'AbortError') {
-        status.textContent = 'Choose your folder using the browser file picker.';
-        folder.click();
-      }
+      if (error.name !== 'AbortError') status.textContent = 'Folder access is unavailable. Choose Open Assets.zip instead.';
     }
   });
   open.addEventListener('click', () => bundle.click());
