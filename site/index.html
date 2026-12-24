@@ -9,13 +9,15 @@
   <body>
     <section id="import" hidden>
       <h1>Hytale <span>reference viewer</span></h1>
-      <p>Open a local viewer bundle to browse your Hytale assets.</p>
+      <p>Choose the Hytale game folder containing <strong>Assets.zip</strong>.</p>
+      <input type="file" id="folder" webkitdirectory hidden />
+      <button id="choose-folder">Select assets folder</button>
+      <button id="reconnect" hidden>Reconnect folder</button>
       <input type="file" id="bundle" accept=".htviewer" hidden />
       <button id="choose-bundle">Open bundle</button>
       <p id="import-status" role="status"></p>
-      <p class="muted">Build a bundle from your Hytale installation with these commands.</p>
-      <pre>python3 build_site.py
-python3 scripts/pack_viewer.py bundle local.htviewer</pre>
+      <p class="muted">Files stay on this device. The viewer remembers your folder where supported.</p>
+      <button id="forget-folder" hidden>Forget saved folder</button>
     </section>
     <header id="topbar">
       <h1>Hytale <span>reference</span></h1>
@@ -31,7 +33,7 @@ python3 scripts/pack_viewer.py bundle local.htviewer</pre>
         <input id="search-all" type="search" placeholder="Search everything" autocomplete="off" />
         <div id="search-results" hidden></div>
       </div>
-      <button id="change-bundle" hidden>Change bundle</button>
+      <button id="change-bundle" hidden>Change source</button>
     </header>
     <div id="app">
       <aside id="sidebar">

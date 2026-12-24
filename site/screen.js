@@ -2,7 +2,7 @@
 
 import { chips, element, formatNumber, table } from './dom.js';
 import { rawJson } from './links.js';
-import { assetUrl } from './resources.js';
+import { setAsset } from './resources.js';
 import { Shake } from './shake.js';
 
 const REPLAY_PAUSE = 0.6;
@@ -49,7 +49,7 @@ export function createScreenTab(data, details, overlay) {
   }
 
   function showOverlay(item) {
-    overlay.src = assetUrl(item.texture);
+    setAsset(overlay, item.texture);
     overlay.hidden = false;
     details.append(
       element('p', `Common/${item.texture}`, 'path'),

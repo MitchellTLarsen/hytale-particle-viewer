@@ -1,7 +1,31 @@
-// A bundle stays in the File API. Only the directory and requested resources are read.
+import { readMember } from './archive.js';
+import { convertPrefab } from './archive-index.js';
+import { gameVersion, releaseHistory } from './folder.js';
+
+// Local files stay in the File API. Only indexes and requested resources are read.
 let bundle;
+let archive;
 const urls = new Map();
 const types = { png: 'image/png', ogg: 'audio/ogg', json: 'application/json' };
+
+export async function openArchive({ file, server }, previous) {
+  const worker = new Worker(new URL('./index-worker.js', import.meta.url), { type: 'module' });
+  const indexing = new Promise((resolve, reject) => {
+    worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
+    worker.onerror = () => reject(new Error('Could not start the archive reader.'));
+    worker.postMessage(file);
+  });
+  try {
+    const [{ entries, indexes, fingerprint }, version] = await Promise.all([indexing, gameVersion(server)]);
+    const history = releaseHistory(indexes, version, previous);
+    indexes.build = { version, fingerprint };
+    indexes.releases = { added: history.added };
+    archive = { file, entries, indexes };
+    return history;
+  } finally {
+    worker.terminate();
+  }
+}
 
 export async function openBundle(file) {
   const header = new DataView(await file.slice(0, 8).arrayBuffer());
@@ -32,6 +56,19 @@ function localFile(path) {
 }
 
 export async function loadJson(path) {
+  if (archive) {
+    const { file, entries, indexes } = archive;
+    const key = path.slice(5, -5);
+    if (Object.hasOwn(indexes, key)) return indexes[key];
+    const prefab = key.startsWith('prefabs/');
+    let source;
+    if (prefab) source = 'Server/Prefabs/' + key.slice('prefabs/'.length) + '.prefab.json';
+    else if (path.startsWith('data/json/')) source = path.slice('data/json/'.length);
+    else source = 'Common/' + path.slice('assets/'.length);
+    const blob = await readMember(file, entries.get(source));
+    const data = JSON.parse(await blob.text());
+    return prefab ? convertPrefab(data) : data;
+  }
   if (bundle) return JSON.parse(await localFile(path).text());
   return (await servedFile(path)).json();
 }
@@ -43,11 +80,21 @@ async function servedFile(path) {
 }
 
 export async function audioBytes(path) {
+  if (archive) return (await readMember(archive.file, archive.entries.get('Common/' + path))).arrayBuffer();
   const key = 'assets/' + path;
   return (bundle ? localFile(key) : await servedFile(key)).arrayBuffer();
 }
 
 export function assetUrl(path) {
+  if (archive) {
+    if (!urls.has(path)) {
+      const { file, entries } = archive;
+      const url = readMember(file, entries.get('Common/' + path))
+        .then((blob) => URL.createObjectURL(blob.slice(0, blob.size, types[path.split('.').pop()])));
+      urls.set(path, url);
+    }
+    return urls.get(path);
+  }
   if (!bundle) return 'assets/' + path;
   if (!urls.has(path)) {
     const key = 'assets/' + path;
@@ -58,8 +105,24 @@ export function assetUrl(path) {
   return urls.get(path);
 }
 
-export function closeBundle() {
-  for (const url of urls.values()) URL.revokeObjectURL(url);
+const pending = new WeakMap();
+export function setAsset(element, path) {
+  const source = assetUrl(path);
+  if (typeof source === 'string') {
+    element.src = source;
+    return;
+  }
+  pending.set(element, source);
+  source.then((url) => {
+    if (pending.get(element) === source) element.src = url;
+  }).catch(() => {
+    if (pending.get(element) === source) element.dispatchEvent(new Event('error'));
+  });
+}
+
+export function closeSource() {
+  for (const url of urls.values()) Promise.resolve(url).then(URL.revokeObjectURL).catch(() => {});
   urls.clear();
   bundle = undefined;
+  archive = undefined;
 }

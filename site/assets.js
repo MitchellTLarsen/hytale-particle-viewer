@@ -7,7 +7,7 @@ import { fillParameters } from './flow.js';
 import { chips, element } from './dom.js';
 import { jsonBlock, valueNode } from './links.js';
 import { instanceVolumes } from './map.js';
-import { assetUrl, loadJson } from './resources.js';
+import { setAsset, loadJson } from './resources.js';
 import { worldCards } from './world.js';
 
 // Top-level fields worth a chip above the JSON when present.
@@ -17,7 +17,7 @@ const stem = (path) => path.split('/').pop().replace(/\.json$/, '');
 
 function iconImage(icon) {
   const image = element('img', undefined, 'icon');
-  image.src = assetUrl(icon);
+  setAsset(image, icon);
   image.alt = '';
   return image;
 }

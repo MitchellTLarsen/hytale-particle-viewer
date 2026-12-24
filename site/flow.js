@@ -3,7 +3,7 @@
 // curves under them.
 
 import { element } from './dom.js';
-import { assetUrl } from './resources.js';
+import { setAsset } from './resources.js';
 
 function button(text, onClick, title) {
   const control = element('button', text);
@@ -90,7 +90,7 @@ function nodeBox(node) {
   title.className = 'title';
   if (node.icon) {
     const icon = element('img', undefined, 'icon');
-    icon.src = assetUrl(node.icon);
+    setAsset(icon, node.icon);
     icon.alt = '';
     title.prepend(icon);
   }
