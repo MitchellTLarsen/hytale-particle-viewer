@@ -2,6 +2,7 @@
 // loaded the first time a search runs).
 
 import { element } from './dom.js';
+import { loadJson } from './resources.js';
 
 const MIN_LENGTH = 2;
 const NAMES_PER_TAB = 6;
@@ -29,8 +30,8 @@ export function createSearch(input, panel, tabs) {
   let timer = null;
 
   const loadIndex = () =>
-    (index ??= fetch('data/search.json')
-      .then((response) => (response.ok ? response.json() : { entries: [] }))
+    (index ??= loadJson('data/search.json')
+      .catch(() => ({ entries: [] }))
       .then(({ entries }) => entries.map(([source, text]) => ({ source, text, lower: text.toLowerCase() }))));
 
   function close() {

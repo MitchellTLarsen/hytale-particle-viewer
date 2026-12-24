@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,8 +13,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from fixture import write_fixture_zip  # noqa: E402
+from pack_viewer import pack_bundle, pack_pages  # noqa: E402
 
 
 class BuildSiteFixtureTest(unittest.TestCase):
@@ -94,6 +97,30 @@ class BuildSiteFixtureTest(unittest.TestCase):
         paths = self.read_json("assets.json")["assets"]
         self.assertEqual([p for p in paths if p.startswith(path)], [f"{path}#first", f"{path}#second", f"{path}#Exit"])
 
+    def test_release_markers_survive_patches_and_reset_at_major_update(self):
+        self.build("--game-version", "0.8.1")
+        self.assertEqual(self.read_json("releases.json")["added"], {})
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Particles/Fixture/Flame.particlesystem", "{}")
+            archive.writestr("Server/Prefabs/Fixture/Tower.prefab.json", "{}")
+        self.build("--game-version", "0.8.2")
+        self.build("--game-version", "0.8.2", "--no-prefabs")
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Audio/SoundEvents/Fixture/Ring.json", "{}")
+        self.build("--game-version", "0.8.3")
+        self.assertEqual(self.read_json("releases.json")["added"], {
+            "particles": {"Fixture/Flame": "0.8.2"},
+            "prefabs": {"Fixture/Tower": "0.8.2"},
+            "sounds": {"Fixture/Ring": "0.8.3"},
+            "assets": {"Server/Audio/SoundEvents/Fixture/Ring.json": "0.8.3"},
+        })
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr("Server/Item/Items/New.json", "{}")
+        self.build("--game-version", "0.9.0")
+        self.assertEqual(self.read_json("releases.json")["added"], {
+            "assets": {"Server/Item/Items/New.json": "0.9.0"},
+        })
+
     def test_unknown_spawner_is_reported(self):
         broken = self.work / "broken.zip"
         with zipfile.ZipFile(self.assets) as source, zipfile.ZipFile(broken, "w") as dest:
@@ -106,6 +133,30 @@ class BuildSiteFixtureTest(unittest.TestCase):
         result = self.build()
         self.assertIn("unknown SpawnerId", result.stdout)
         self.assertTrue(self.read_json("particles.json")["problems"])
+
+    def test_bundle_has_exact_file_ranges(self):
+        self.build()
+        bundle = self.work / "local.htviewer"
+        pack_bundle(self.site, bundle)
+        with bundle.open("rb") as stream:
+            magic, length = struct.unpack("<4sI", stream.read(8))
+            self.assertEqual(magic, b"HTV1")
+            entries = json.loads(stream.read(length))
+            self.assertIn("data/build.json", [name for name, _ in entries])
+            for name, size in entries:
+                self.assertEqual(stream.read(size), (self.site / name).read_bytes())
+            self.assertEqual(stream.read(), b"")
+
+    def test_pages_archive_contains_only_frontend(self):
+        archive = self.work / "pages.zip"
+        pack_pages(archive)
+        with zipfile.ZipFile(archive) as pages:
+            self.assertEqual(set(pages.namelist()), {
+                ".nojekyll", "index.html", "style.css", *(path.name for path in (ROOT / "site").glob("*.js"))
+            })
+            html = pages.read("index.html").decode()
+            self.assertIn('data-source="bundle"', html)
+            self.assertIn("connect-src 'none'", html)
 
     def test_unsafe_copied_paths_are_skipped(self):
         unsafe = self.work / "unsafe.zip"

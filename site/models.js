@@ -5,6 +5,7 @@ import { frameAt, samplePose } from './blockyanim.js';
 import { buildModel } from './blockymodel.js';
 import { chips, element, formatNumber } from './dom.js';
 import { rawJson } from './links.js';
+import { assetUrl, loadJson } from './resources.js';
 
 const GENERIC_NAMES = new Set(['Model', 'Models']);
 
@@ -21,12 +22,6 @@ function describe(path) {
   const rest = parts.slice(group.length);
   while (rest.length > 1 && GENERIC_NAMES.has(rest[rest.length - 1])) rest.pop();
   return { group: group.join('/'), id: rest.join('/') };
-}
-
-async function loadJson(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
 }
 
 /**
@@ -220,7 +215,7 @@ export function createModelsTab(data, details, renderer, controls, makeSystem) {
     const picture = element('img', undefined, 'texture');
     picture.alt = '';
     onTexture = (texture) => {
-      picture.src = 'assets/' + texture;
+      picture.src = assetUrl(texture);
       picture.title = texture;
     };
     onTexture(textures[0]);

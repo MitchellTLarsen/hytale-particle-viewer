@@ -2,6 +2,7 @@
 // Quads are built on the CPU each frame, which keeps every ParticleRotationInfluence mode simple.
 
 import { FLOATS_PER_VERTEX as MODEL_FLOATS_PER_VERTEX } from './blockymodel.js';
+import { assetUrl } from './resources.js';
 import { apply3, cross, mat3FromEuler, mul3, normalize, particleLook } from './sim.js';
 
 const PARTICLE_VERTEX = `#version 300 es
@@ -141,7 +142,7 @@ export class Renderer {
       entry.failed = true;
       console.warn('Texture failed to load:', path);
     };
-    image.src = 'assets/' + path;
+    image.src = assetUrl(path);
     return entry;
   }
 

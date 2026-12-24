@@ -35,6 +35,11 @@ Each tab has its own accent colour; nodes, arrows, volume events and Used by cat
 colour-coded by kind. The view's playback controls float over it; model pickers (Animate, animation, texture) sit at
 its top left. Drag the bar under the view to resize it; the height is remembered.
 
+**✦** marks an asset added since the previous build. Hover over the symbol or open the
+asset to see its release. The sidebar filter shows all new entries or one release across
+the six tabs. It combines with the name search and test visibility. Follow a link outside
+the selected release to clear the filter.
+
 A **Used by** panel on the right lists the server assets that use the picked item (NPC roles,
 items and blocks, interactions, entity effects, trigger volumes and so on), when there are any;
 each entry opens in the Assets tab. Every JSON view is colour-coded, and names of things the
@@ -60,6 +65,35 @@ directories after extraction, so removed assets and files skipped by these optio
 The generated `site/data/` and `site/assets/` contain Hypixel's assets. They are git-ignored;
 keep them on your machine and check Hytale's terms before publishing them anywhere.
 
+## GitHub Pages prototype
+
+Build the local viewer first, then run these commands from the repository root.
+
+```bash
+python3 scripts/pack_viewer.py bundle local.htviewer
+python3 scripts/pack_viewer.py pages pages.zip
+```
+
+Keep `local.htviewer` private. It contains the generated data and media. The Pages archive
+contains the HTML, CSS, JavaScript and `.nojekyll`. To preview it under a project subpath,
+extract it into a fresh directory and serve the parent directory.
+
+```bash
+python3 -m zipfile -e pages.zip preview/hytale-particle-viewer
+python3 -m http.server --bind 127.0.0.1 -d preview 8000
+```
+
+Open `http://127.0.0.1:8000/hytale-particle-viewer/`, click **Open bundle** and select
+`local.htviewer`. The browser reads the bundle directory and tab indexes first. Search,
+models, sounds and prefabs load on demand from file slices. The Pages package blocks network
+requests for data. **Change bundle** reloads the page to clear caches, then lets you select a
+new file. Pins and notes stay in browser storage. Rebuild and repack after updating Hytale.
+
+For a Pages release, run CI and review the file list with `python3 -m zipfile -l pages.zip`.
+Use only the extracted code package as the Pages root after publication approval. The local
+HTTP workflow avoids the extra bundle copy. The Pages workflow needs space for the bundle
+on disk and uses no persistent browser cache for game files.
+
 ## Updating for a stable Hytale release
 
 1. Update the local release install and stop the viewer server. Run `python3 build_site.py`
@@ -72,6 +106,11 @@ keep them on your machine and check Hytale's terms before publishing them anywhe
    directory. The first upgrade from older indexes compares counts with an unknown version.
    Compare full builds for release checks. The header shows the version and its tooltip
    shows the archive hash.
+   `data/releases.json` tracks introductions by tab and path, including renamed paths.
+   The first build establishes a baseline. Rebuild into the same output directory to
+   retain markers through patches. A major update such as 0.8 → 0.9 clears earlier
+   markers and marks paths added since the last build. Skipping prefabs preserves their
+   last full baseline. A partial release label indicates incomplete historical coverage.
 3. Restart the local server and reload the page. Check an animated particle, a sound
    and its waveform, a camera shake and overlay, a textured model, a server asset and
    a prefab. Follow an item’s model link and the model’s **Used by** link back. Check

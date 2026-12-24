@@ -4,6 +4,7 @@
 import { chips, element } from './dom.js';
 import { fillParameters, graphBuilder, graphView } from './flow.js';
 import { instanceMap } from './map.js';
+import { assetUrl } from './resources.js';
 
 const HOURS = 24;
 
@@ -89,7 +90,7 @@ function itemEntry(name, context, quantity) {
   const icon = context.iconOf?.(name);
   if (icon) {
     const image = element('img', undefined, 'icon');
-    image.src = 'assets/' + icon;
+    image.src = assetUrl(icon);
     image.alt = '';
     entry.append(image);
   }

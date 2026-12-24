@@ -2,6 +2,7 @@
 
 import { button, chips, element, formatNumber, table } from './dom.js';
 import { rawJson } from './links.js';
+import { assetUrl, audioBytes } from './resources.js';
 
 const VOLUME_KEY = 'soundVolume';
 const decibelsToGain = (decibels) => Math.min(1, 10 ** (decibels / 20));
@@ -70,7 +71,7 @@ export function createSoundsTab(data, details) {
   }
 
   function playFile(file, { decibels = 0, pitch = 0, loop = false, delay = 0 } = {}) {
-    const audio = new Audio('assets/' + file);
+    const audio = new Audio(assetUrl(file));
     const gain = decibelsToGain(decibels);
     audio.volume = gain * volume;
     audio.preservesPitch = false;
@@ -106,9 +107,7 @@ export function createSoundsTab(data, details) {
     target.label.textContent = `${fileName(file)}  ·  loading`;
     try {
       audioContext ??= new AudioContext();
-      const response = await fetch('assets/' + file);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+      const buffer = await audioContext.decodeAudioData(await audioBytes(file));
       if (wave !== target) return;
       paintWave(target.canvas, buffer);
       target.label.textContent = `${fileName(file)}  ·  ${buffer.duration.toFixed(2)} s`;

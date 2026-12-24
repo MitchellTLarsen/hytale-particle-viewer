@@ -16,6 +16,7 @@ import argparse
 import collections
 import hashlib
 import json
+import re
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -80,7 +81,7 @@ def previous_build(data_dir):
     report = data_dir / "build.json"
     if report.is_file():
         prior = json.loads(report.read_text())
-        return {key: prior[key] for key in ("version", "sha256", "counts")}
+        return {key: prior[key] for key in ("version", "sha256", "counts", "prefabsIncluded") if key in prior}
     # Older installations have indexes but no reliable version information.
     counts = {}
     for index, keys in INDEX_KEYS.items():
@@ -89,6 +90,61 @@ def previous_build(data_dir):
             data = json.loads(path.read_text())
             counts.update({key: len(data[key]) for key in keys if key in data})
     return {"version": None, "counts": counts} if counts else None
+
+
+def tab_paths(data_dir):
+    """Use the same tab and path keys as bookmarks, including named trigger volumes."""
+    paths = {}
+    for index, keys in INDEX_KEYS.items():
+        path = data_dir / f"{index}.json"
+        if not path.is_file():
+            continue
+        data = json.loads(path.read_text())
+        entries = [item for key in keys if key != "spawners" for item in data.get(key, [])]
+        if index == "screen":
+            entries = [item for item in entries if not item["path"].startswith("CameraEffect/")]
+        paths[index] = {item if isinstance(item, str) else item["path"] for item in entries}
+    return paths
+
+
+def release_series(version):
+    # Hytale 0.8.x and 0.9.x are distinct major updates during early access.
+    match = re.match(r"^(\d+)\.(\d+)(?:\.|$)", version or "")
+    return match.groups() if match else None
+
+
+def track_releases(old_dir, new_dir, version, previous, skip_prefabs):
+    history = old_dir / "releases.json"
+    prior = json.loads(history.read_text()) if history.exists() else {}
+    before = tab_paths(old_dir)
+    after = tab_paths(new_dir)
+    if previous and previous.get("prefabsIncluded") is False:
+        before.pop("prefabs", None)
+    if "prefabs" in prior:
+        before["prefabs"] = set(prior["prefabs"])
+    if skip_prefabs:
+        after.pop("prefabs")
+    old_version = previous["version"] if previous else None
+    same_series = release_series(version) == release_series(old_version)
+    added = {}
+    for tab, paths in after.items():
+        if tab not in before:
+            continue
+        known = prior.get("added", {}).get(tab, {}) if same_series else {}
+        marks = {path: release for path, release in known.items() if path in paths}
+        if version:
+            marks.update({path: version for path in sorted(paths - before[tab])})
+        if marks:
+            added[tab] = marks
+    result = {"added": added}
+    if same_series and prior.get("partial"):
+        result["partial"] = prior["partial"]
+    if skip_prefabs and "prefabs" in before:
+        # Keep the last full baseline through lightweight builds.
+        result["prefabs"] = sorted(before["prefabs"])
+        if same_series and "prefabs" in prior.get("added", {}):
+            added["prefabs"] = prior["added"]["prefabs"]
+    write_json(new_dir / "releases.json", result)
 
 
 def replace_output(stage, out):
@@ -126,6 +182,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.out, prefix=".viewer-") as temp:
         stage = Path(temp)
         counts = build(args, stage)
+        track_releases(args.out / "data", stage / "data", report["version"], previous, args.no_prefabs)
         report.update(
             counts=counts,
             previous=previous,

@@ -113,6 +113,35 @@ input[type='range'] {
 
 /* ---------------------------------------------------------------- top bar */
 
+#import {
+  margin: auto;
+  padding: 32px;
+  max-width: 100%;
+}
+
+#import h1 {
+  font-size: 24px;
+}
+
+#import button {
+  padding: 10px 20px;
+  color: #111317;
+  background: var(--accent);
+  font-weight: 600;
+}
+
+#import pre {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  border-radius: 6px;
+}
+
+#change-bundle {
+  white-space: nowrap;
+}
+
 #topbar {
   display: flex;
   align-items: center;
@@ -252,6 +281,28 @@ h1 span {
 
 #search {
   width: 100%;
+}
+
+#release {
+  margin-top: 8px;
+  width: 100%;
+  font-size: 13px;
+}
+
+.new-asset {
+  color: #6be4c7;
+  flex: none;
+}
+
+h2 .new-asset {
+  margin-left: 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.empty-list {
+  color: var(--muted);
+  margin: 16px;
 }
 
 .finder-row {

@@ -2,6 +2,9 @@
 site/data/
 site/assets/
 site/.viewer-*/
+*.htviewer
+/pages.zip
+/preview/
 
 # Local Python bytecode
 __pycache__/
