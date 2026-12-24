@@ -1,6 +1,7 @@
 """CI-safe tests for the viewer build. These never read a real Hytale install."""
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -73,10 +74,25 @@ class BuildSiteFixtureTest(unittest.TestCase):
         self.assertTrue(any("Models/Fixture/Cube.png" in entry[1] for entry in search["entries"]))
 
     def test_no_sounds_and_no_prefabs_skip_heavy_output(self):
+        self.build("--game-version", "1.0")
+        self.assertEqual(self.read_json("build.json")["sha256"], hashlib.sha256(self.assets.read_bytes()).hexdigest())
         self.build("--no-sounds", "--no-prefabs")
+        report = self.read_json("build.json")
+        self.assertEqual(report["previous"]["version"], "1.0")
+        self.assertEqual(report["delta"]["prefabs"], -1)
+        self.assertFalse(report["soundsCopied"])
+        self.assertFalse((self.site / "data/prefabs/Fixture/Pad.json").exists())
         self.assertFalse((self.site / "assets" / "Sounds" / "click.ogg").exists())
         self.assertEqual(self.read_json("prefabs.json")["prefabs"], [])
         self.assertEqual(self.read_json("sounds.json")["sounds"][0]["id"], "Click")
+
+    def test_unnamed_volumes_have_distinct_paths(self):
+        path = "Server/Instances/Fixture/resources/TriggerVolumeData.json"
+        with zipfile.ZipFile(self.assets, "a") as archive:
+            archive.writestr(path, json.dumps({"Volumes": {"first": {}, "second": {}, "third": {"Name": "Exit"}}}))
+        self.build()
+        paths = self.read_json("assets.json")["assets"]
+        self.assertEqual([p for p in paths if p.startswith(path)], [f"{path}#first", f"{path}#second", f"{path}#Exit"])
 
     def test_unknown_spawner_is_reported(self):
         broken = self.work / "broken.zip"

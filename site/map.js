@@ -53,7 +53,7 @@ const bounds = (o) =>
  * `focus` a volume name to highlight, `hrefFor(name)` the link of a volume.
  */
 export function instanceMap({ instance, points, focus, hrefFor }) {
-  const volumes = Object.values(instance?.Volumes ?? {});
+  const volumes = instanceVolumes(instance);
   const groups = instance?.Groups ?? {};
   const pointList = Object.values(points?.Points ?? {});
   const colorOf = (volume) => hexColor(volume.Color) ?? hexColor(groups[volume.GroupId]?.Color) ?? hashColor(volume.GroupId ?? volume.Name);
@@ -185,4 +185,11 @@ export function instanceMap({ instance, points, focus, hrefFor }) {
   wrapper.append(toolbar, svg, legend);
   requestAnimationFrame(() => draw(true));
   return wrapper;
+}
+
+// Unnamed volumes use their dictionary key for links, map labels and flow nodes.
+export function instanceVolumes(instance) {
+  return Object.entries(instance?.Volumes ?? {}).map(([key, entry]) =>
+    entry.Name ? entry : { ...entry, Name: key },
+  );
 }
