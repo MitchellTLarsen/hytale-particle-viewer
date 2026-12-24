@@ -6,12 +6,12 @@ Browse Hytale's particles, sounds, models, server assets and prefabs from your i
 game. You need a browser with WebGL2 and a local Hytale installation. The viewer keeps
 game files on your device. You can start without Python or a generated bundle.
 
-## Open your game folder
+## Open your game assets
 
 1. Open the viewer and choose your operating system. Click **Copy path**.
-2. Click **Select assets folder** and use the shortcut below to paste the path.
-3. Select the folder containing `Assets.zip` and allow read access when prompted.
-   For a custom installation, find `Assets.zip` and select its parent folder.
+2. Click **Open Assets.zip** and use the shortcut below to paste the folder path.
+3. Select the `Assets.zip` file inside that folder. For a custom installation, locate
+   the file in your Hytale installation.
 
 | System | Default folder | How to open it in the picker |
 | --- | --- | --- |
@@ -20,10 +20,14 @@ game files on your device. You can start without Python or a generated bundle.
 | Linux | `~/.local/share/Hytale/install/release/package/game/latest` | Press Ctrl L, paste and press Enter. Use your `XDG_DATA_HOME` if configured. |
 
 The [Hytale Server Manual](https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual)
-lists the launcher installation paths. The viewer also accepts the Hytale install root.
+lists the launcher installation paths. If your browser blocks folder access because the
+folder contains system files, cancel the dialog and use **Open Assets.zip**.
 
 The viewer reads `Assets.zip` in your browser and loads media and prefabs as you open them.
-It reads the game version from `Server/HytaleServer.jar` when available. Your first folder
+With **Select assets folder**, you can choose the folder containing `Assets.zip` or the
+Hytale install root. This lets the viewer read the version from `Server/HytaleServer.jar`
+when available. Direct file selection only grants access to the archive, so you choose
+it again on each visit and the version and release filters are unavailable. Your first folder
 import establishes a baseline for release markers. Later imports compare paths with that
 browser's previous import.
 
@@ -112,7 +116,7 @@ python3 -m zipfile -e pages.zip preview/hytale-particle-viewer
 python3 -m http.server --bind 127.0.0.1 -d preview 8000
 ```
 
-Open `http://127.0.0.1:8000/hytale-particle-viewer/` and select the assets folder.
+Open `http://127.0.0.1:8000/hytale-particle-viewer/` and select `Assets.zip`.
 The Pages package blocks network requests for game data. Pins and notes stay in browser storage.
 
 For a Pages release, run CI and review the file list with `python3 -m zipfile -l pages.zip`.
@@ -120,8 +124,8 @@ Use only the extracted code package as the `gh-pages` branch root after publicat
 
 ## Updating for a stable Hytale release
 
-For the live viewer, update Hytale and reload the page. Reconnect or select the folder
-again if prompted. The viewer reads the current archive on each import.
+For the live viewer, update Hytale and reload the page. Reconnect the folder or select
+`Assets.zip` again if prompted. The viewer reads the current archive on each import.
 
 For a local compatibility check, use this workflow.
 
