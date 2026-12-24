@@ -30,14 +30,16 @@
         </ol>
         <p class="muted">If you changed the install location, look for <strong>Assets.zip</strong> in your Hytale installation.</p>
       </section>
-      <input type="file" id="archive" accept=".zip" hidden />
-      <button id="choose-archive">Open Assets.zip</button>
+      <label id="choose-archive">
+        Open Assets.zip
+        <input type="file" id="archive" accept=".zip" aria-label="Open Assets.zip" />
+      </label>
       <input type="file" id="folder" webkitdirectory hidden />
       <button id="choose-folder">Select assets folder</button>
       <button id="reconnect" hidden>Reconnect folder</button>
       <input type="file" id="bundle" accept=".htviewer" hidden />
       <button id="choose-bundle">Open bundle</button>
-      <p id="import-status" role="status"></p>
+      <p id="import-status" role="status">You can also drag Assets.zip onto this page.</p>
       <p class="muted">Files stay on this device. Folder access lets the viewer read the game version and remember your install where supported.</p>
       <button id="forget-folder" hidden>Forget saved folder</button>
     </section>

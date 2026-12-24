@@ -1,5 +1,6 @@
 """Prepare a local viewer bundle or a code-only Pages archive."""
 import argparse
+import hashlib
 import json
 import shutil
 import struct
@@ -43,11 +44,28 @@ def pack_pages(output):
     html = (SITE / "index.html").read_text()
     html = html.replace("<head>", f'<head>\n    <meta http-equiv="Content-Security-Policy" content="{policy}" />')
     html = html.replace("<body>", '<body data-source="bundle">')
+    # Pages can cache HTML and modules independently. Keep the picker and its handlers
+    # on the same release, including the worker and its imports.
+    files = sorted([SITE / "style.css", *SITE.glob("*.js")])
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(path.name.encode())
+        digest.update(path.read_bytes())
+    version = "?v=" + digest.hexdigest()[:12]
+    html = html.replace('src="app.js"', f'src="app.js{version}"')
+    html = html.replace('href="style.css"', f'href="style.css{version}"')
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", html)
         archive.writestr(".nojekyll", "")
-        for path in sorted([SITE / "style.css", *SITE.glob("*.js")]):
-            archive.write(path, path.name)
+        for path in files:
+            if path.suffix == ".css":
+                archive.write(path, path.name)
+                continue
+            source = path.read_text(encoding="utf-8")
+            for module in files:
+                if module.suffix == ".js":
+                    source = source.replace(f"'./{module.name}'", f"'./{module.name}{version}'")
+            archive.writestr(path.name, source)
 
 
 if __name__ == "__main__":
