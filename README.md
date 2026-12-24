@@ -60,6 +60,22 @@ events but cannot play them. `--no-prefabs` skips converting the prefabs (about 
 The generated `site/data/` and `site/assets/` contain Hypixel's assets. They are git-ignored;
 keep them on your machine and check Hytale's terms before publishing them anywhere.
 
+## Continuous integration
+
+GitHub Actions runs `bash scripts/ci.sh` on every pull request and on `main`. CI does not
+need a Hytale install: it syntax-checks the Python and JavaScript, builds the site from a
+synthetic fixture zip, and smoke-tests the served pages. Pull requests should keep that
+check green.
+
+Without a local `Assets.zip`, you can still open the viewer against the same fixture:
+
+```bash
+bash scripts/serve-fixture.sh
+```
+
+Do not commit generated `site/data/` or `site/assets/`, and do not upload game assets to
+GitHub Actions artifacts or GitHub Pages.
+
 ## How it works
 
 - `build_site.py` copies the effect and model assets into eight JSON files, copies the textures,

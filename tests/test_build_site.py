@@ -1,0 +1,121 @@
+"""CI-safe tests for the viewer build. These never read a real Hytale install."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+
+from fixture import write_fixture_zip  # noqa: E402
+
+
+class BuildSiteFixtureTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.work = Path(self.temp.name)
+        self.assets = write_fixture_zip(self.work / "Assets.zip")
+        self.site = self.work / "site"
+        self.site.mkdir()
+
+    def build(self, *extra):
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "build_site.py"),
+                "--assets",
+                str(self.assets),
+                "--out",
+                str(self.site),
+                *extra,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def read_json(self, name):
+        return json.loads((self.site / "data" / name).read_text())
+
+    def test_fixture_build_writes_every_tab_index(self):
+        result = self.build()
+        self.assertIn("1 systems, 1 spawners, 1 sound events", result.stdout)
+
+        particles = self.read_json("particles.json")
+        self.assertEqual(particles["systems"][0]["id"], "Spark")
+        self.assertEqual(particles["spawners"][0]["id"], "Spark")
+        self.assertEqual(particles["problems"], [])
+
+        self.assertEqual(self.read_json("sounds.json")["sounds"][0]["id"], "Click")
+        screen = self.read_json("screen.json")
+        self.assertEqual(screen["camera"][0]["id"], "Bump")
+        self.assertEqual(screen["overlays"][0]["id"], "Fire")
+        self.assertEqual(self.read_json("models.json")["models"][0]["path"], "Models/Fixture/Cube")
+        self.assertEqual(self.read_json("prefabs.json")["prefabs"][0]["path"], "Fixture/Pad")
+        self.assertTrue((self.site / "data" / "prefabs" / "Fixture" / "Pad.json").is_file())
+        self.assertTrue((self.site / "assets" / "Particles" / "Textures" / "spark.png").is_file())
+        self.assertTrue((self.site / "assets" / "Sounds" / "click.ogg").is_file())
+        self.assertTrue((self.site / "data" / "json" / "Server" / "Item" / "Items" / "Fixture_Block.json").is_file())
+
+        assets = self.read_json("assets.json")
+        self.assertIn("Server/Item/Items/Fixture_Block.json", assets["assets"])
+        self.assertEqual(assets["icons"]["Server/Item/Items/Fixture_Block.json"], "Models/Fixture/Cube.png")
+
+        search = self.read_json("search.json")
+        self.assertTrue(any("Models/Fixture/Cube.png" in entry[1] for entry in search["entries"]))
+
+    def test_no_sounds_and_no_prefabs_skip_heavy_output(self):
+        self.build("--no-sounds", "--no-prefabs")
+        self.assertFalse((self.site / "assets" / "Sounds" / "click.ogg").exists())
+        self.assertEqual(self.read_json("prefabs.json")["prefabs"], [])
+        self.assertEqual(self.read_json("sounds.json")["sounds"][0]["id"], "Click")
+
+    def test_unknown_spawner_is_reported(self):
+        broken = self.work / "broken.zip"
+        with zipfile.ZipFile(self.assets) as source, zipfile.ZipFile(broken, "w") as dest:
+            for info in source.infolist():
+                data = source.read(info.filename)
+                if info.filename.endswith(".particlesystem"):
+                    data = json.dumps({"Spawners": [{"SpawnerId": "Missing"}]}).encode()
+                dest.writestr(info.filename, data)
+        self.assets = broken
+        result = self.build()
+        self.assertIn("unknown SpawnerId", result.stdout)
+        self.assertTrue(self.read_json("particles.json")["problems"])
+
+    def test_unsafe_copied_paths_are_skipped(self):
+        unsafe = self.work / "unsafe.zip"
+        with zipfile.ZipFile(self.assets) as source, zipfile.ZipFile(unsafe, "w") as dest:
+            for info in source.infolist():
+                dest.writestr(info.filename, source.read(info.filename))
+            dest.writestr(
+                "Server/Particles/Fixture/Bad.particlespawner",
+                json.dumps({"Particle": {"Texture": "../escape.png"}}),
+            )
+        self.assets = unsafe
+        result = self.build()
+        self.assertIn("unsafe path", result.stdout)
+        self.assertFalse((self.work / "escape.png").exists())
+
+
+class SourceSyntaxTest(unittest.TestCase):
+    def test_python_sources_compile(self):
+        for path in [ROOT / "build_site.py", *sorted((ROOT / "tests").glob("*.py"))]:
+            subprocess.run([sys.executable, "-m", "py_compile", str(path)], check=True)
+
+    def test_javascript_modules_parse(self):
+        for path in sorted((ROOT / "site").glob("*.js")):
+            result = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, f"{path.name}: {result.stderr}")
+
+
+if __name__ == "__main__":
+    unittest.main()
