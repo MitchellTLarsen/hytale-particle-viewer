@@ -72,6 +72,31 @@ export async function showImporter(loadData, startViewer) {
     for (const control of [archive, choose, open, reconnect, forget]) control.disabled = value;
   };
 
+  function importError(error, handle) {
+    if (error.name === 'AbortError') return '';
+    if (error.name === 'NotFoundError' && handle) {
+      return handle.kind === 'file'
+        ? 'The saved Assets.zip could not be found. Select it again, or use Forget saved source.'
+        : 'The saved folder could not be found. Select it again, or use Forget saved source.';
+    }
+    return error.message;
+  }
+
+  function persistSavedSource(storage, handle, history) {
+    if (!storage) return;
+    // Native input, drops and directory fallbacks are single-visit. Keep any saved handle.
+    if (!handle) {
+      if (!saved?.handle) return;
+      const nextHistory = history?.version ? history : (saved.history ?? history);
+      saved = { handle: saved.handle, history: nextHistory };
+      return storage.save(saved);
+    }
+    // ZIP handles have no server version, so keep an existing folder baseline.
+    const nextHistory = handle.kind === 'file' ? (saved?.history ?? history) : (history ?? saved?.history);
+    saved = { handle, history: nextHistory };
+    return storage.save(saved);
+  }
+
   async function load(source, handle) {
     busy(true);
     status.textContent = 'Reading Hytale assets…';
@@ -79,12 +104,11 @@ export async function showImporter(loadData, startViewer) {
       const history = await source();
       await loadData();
       if (handle || history) {
-        storageReady.then((storage) => storage?.save({ handle, history: history ?? saved?.history }))
-          .catch(() => {});
+        storageReady.then((storage) => persistSavedSource(storage, handle, history)).catch(() => {});
       }
     } catch (error) {
       closeSource();
-      status.textContent = error.name === 'AbortError' ? '' : error.message;
+      status.textContent = importError(error, handle);
       archive.value = '';
       bundle.value = '';
       folder.value = '';
@@ -111,12 +135,18 @@ export async function showImporter(loadData, startViewer) {
       return;
     }
     // A native file input or drop only provides a File for this visit.
-    load(async () => { await openArchive({ file }); });
+    load(async () => openArchive({ file }));
   }
   async function selectHandle(handle) {
+    if (!handle) return;
+    await storageReady;
     await load(async () => {
       if (handle.kind !== 'file') return openArchive(await folderFiles(handle), saved?.history);
-      await openArchive({ file: await handle.getFile() });
+      const file = await handle.getFile();
+      if (!file.name.toLowerCase().endsWith('.zip')) {
+        throw new Error('Choose Assets.zip from your Hytale installation.');
+      }
+      return openArchive({ file });
     }, handle);
   }
   let nativePicker = false;
@@ -137,8 +167,7 @@ export async function showImporter(loadData, startViewer) {
         return;
       }
       nativePicker = true;
-      archive.click();
-      nativePicker = false;
+      status.textContent = 'Click Open Assets.zip to use the standard file picker, or drag Assets.zip onto this page.';
     }
   });
   archive.addEventListener('cancel', () => {
@@ -173,8 +202,11 @@ export async function showImporter(loadData, startViewer) {
     chosen = true;
     bundle.click();
   });
-  folder.addEventListener('change', () => {
-    if (folder.files.length) load(() => openArchive(selectedFiles(folder.files), saved?.history));
+  folder.addEventListener('change', async () => {
+    if (!folder.files.length) return;
+    chosen = true;
+    await storageReady;
+    load(() => openArchive(selectedFiles(folder.files), saved?.history));
   });
   bundle.addEventListener('change', () => {
     if (bundle.files.length) load(() => openBundle(bundle.files[0]));

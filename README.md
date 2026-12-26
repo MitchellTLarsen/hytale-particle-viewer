@@ -128,8 +128,8 @@ Use only the extracted code package as the `gh-pages` branch root after publicat
 
 ## Updating for a stable Hytale release
 
-For the live viewer, update Hytale and reload the page. Reconnect the folder or select
-`Assets.zip` again if prompted. The viewer reads the current archive on each import.
+For the live viewer, update Hytale and reload the page. Reconnect Assets.zip or the folder,
+or select the source again if prompted. The viewer reads the current archive on each import.
 
 For a local compatibility check, use this workflow.
 
