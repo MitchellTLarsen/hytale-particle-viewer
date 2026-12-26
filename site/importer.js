@@ -62,7 +62,11 @@ export async function showImporter(loadData, startViewer) {
   };
   setupFolderGuide();
   show(true);
-  let storage, saved;
+  let saved;
+  const storageReady = folderStorage().catch(() => null).then(async (storage) => {
+    saved = await storage?.read().catch(() => null);
+    return storage;
+  });
   let chosen = false;
   const busy = (value) => {
     for (const control of [archive, choose, open, reconnect, forget]) control.disabled = value;
@@ -74,7 +78,10 @@ export async function showImporter(loadData, startViewer) {
     try {
       const history = await source();
       await loadData();
-      if (history) storage?.save({ handle, history }).catch(() => {});
+      if (handle || history) {
+        storageReady.then((storage) => storage?.save({ handle, history: history ?? saved?.history }))
+          .catch(() => {});
+      }
     } catch (error) {
       closeSource();
       status.textContent = error.name === 'AbortError' ? '' : error.message;
@@ -103,12 +110,36 @@ export async function showImporter(loadData, startViewer) {
       archive.value = '';
       return;
     }
-    // A single file grants no access to the server manifest. Leave saved folder history intact.
+    // A native file input or drop only provides a File for this visit.
     load(async () => { await openArchive({ file }); });
   }
-  archive.addEventListener('click', () => {
+  async function selectHandle(handle) {
+    await load(async () => {
+      if (handle.kind !== 'file') return openArchive(await folderFiles(handle), saved?.history);
+      await openArchive({ file: await handle.getFile() });
+    }, handle);
+  }
+  let nativePicker = false;
+  archive.addEventListener('click', async (event) => {
     chosen = true;
     status.textContent = 'Choose Assets.zip in the file picker, or drag it onto this page.';
+    if (!window.showOpenFilePicker || nativePicker) return;
+    event.preventDefault();
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        id: 'hytale-archive',
+        types: [{ description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } }],
+      });
+      await selectHandle(handle);
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        status.textContent = 'You can also drag Assets.zip onto this page.';
+        return;
+      }
+      nativePicker = true;
+      archive.click();
+      nativePicker = false;
+    }
   });
   archive.addEventListener('cancel', () => {
     status.textContent = 'You can also drag Assets.zip onto this page.';
@@ -129,15 +160,11 @@ export async function showImporter(loadData, startViewer) {
     selectArchive(event.dataTransfer.files[0]);
   });
 
-  async function selectFolder(handle) {
-    if (!handle) return;
-    await load(async () => openArchive(await folderFiles(handle), saved?.history), handle);
-  }
   choose.addEventListener('click', async () => {
     chosen = true;
     if (!window.showDirectoryPicker) return folder.click();
     try {
-      await selectFolder(await window.showDirectoryPicker({ mode: 'read', id: 'hytale' }));
+      await selectHandle(await window.showDirectoryPicker({ mode: 'read', id: 'hytale' }));
     } catch (error) {
       if (error.name !== 'AbortError') status.textContent = 'Folder access is unavailable. Choose Open Assets.zip instead.';
     }
@@ -160,26 +187,29 @@ export async function showImporter(loadData, startViewer) {
   }
 
   // A slow or blocked IndexedDB request must never delay the picker or intercept a selection.
-  storage = await folderStorage().catch(() => null);
-  saved = await storage?.read().catch(() => null);
+  const storage = await storageReady;
   forget.hidden = !saved;
   forget.addEventListener('click', async () => {
+    chosen = true;
     await storage.clear();
     saved = null;
     reconnect.hidden = forget.hidden = true;
-    status.textContent = 'Saved folder and release history removed.';
+    status.textContent = 'Saved source and release history removed.';
   });
   const handle = saved?.handle;
   if (!handle) return;
+  const source = handle.kind === 'file' ? 'Assets.zip' : 'folder';
+  reconnect.textContent = `Reconnect ${source}`;
   reconnect.hidden = false;
   reconnect.addEventListener('click', async () => {
+    chosen = true;
     if (await handle.requestPermission({ mode: 'read' }).catch(() => 'denied') === 'granted') {
-      await selectFolder(handle);
+      if (!archive.disabled) await selectHandle(handle);
     } else {
-      status.textContent = 'Select the assets folder again to grant access.';
+      status.textContent = `Select ${source === 'folder' ? 'the assets folder' : source} again to grant access.`;
     }
   });
   if (!choosing && await handle.queryPermission({ mode: 'read' }).catch(() => 'denied') === 'granted' && !chosen) {
-    await selectFolder(handle);
+    await selectHandle(handle);
   }
 }

@@ -42,7 +42,7 @@ export async function gameVersion(server) {
   }
 }
 
-// Save a read-only folder handle and a small path baseline. Media is never persisted.
+// Save a read-only file or folder handle and a small path baseline. Media is never persisted.
 export async function folderStorage() {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open('hytale-viewer', 1);

@@ -28,15 +28,17 @@ folder contains system files, cancel the dialog and use **Open Assets.zip**.
 The viewer reads `Assets.zip` in your browser and loads media and prefabs as you open them.
 With **Select assets folder**, you can choose the folder containing `Assets.zip` or the
 Hytale install root. This lets the viewer read the version from `Server/HytaleServer.jar`
-when available. Direct file selection only grants access to the archive, so you choose
-it again on each visit and the version and release filters are unavailable. Your first folder
+when available. Direct file selection gives access to the archive alone, so the version
+and release filters are unavailable. Your first folder
 import establishes a baseline for release markers. Later imports compare paths with that
 browser's previous import.
 
-Browsers that support saved folder handles can reopen the folder and check the archive
-on startup while read permission lasts. Choose **Reconnect folder** to renew access.
-Other browsers ask you to select the folder again. **Change source** returns to the
-picker, where **Forget saved folder** clears its handle and release history.
+In browsers that support saved file and folder handles, the viewer reopens your last
+selection on startup while read permission lasts. If you previously selected the ZIP,
+choose it once more to save access. Use **Reconnect Assets.zip** or **Reconnect folder**
+to renew permission. Drag and drop and the standard file picker grant access for one visit.
+**Change source** returns to the picker, where **Forget saved source** clears the saved
+handle and release history.
 
 ## What you can explore
 
